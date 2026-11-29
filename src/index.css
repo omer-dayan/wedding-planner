@@ -1434,8 +1434,6 @@ input[type='color'] { background: transparent; padding: 4px; }
 .sim-section { display: grid; gap: 12px; margin-top: 0; }
 .sim-section h2 { margin-bottom: 0; }
 .sim-extra { display: grid; grid-template-columns: minmax(0, 1fr) 110px 44px; gap: 8px; align-items: center; }
-.sim-heroes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.sim-heroes .stat-value { font-size: 1.6rem; }
 .sim-summary { display: grid; gap: 10px; }
 .budget-split { display: grid; gap: 12px; margin-top: 0; }
 .budget-venue { background: var(--accent); }
@@ -1452,14 +1450,21 @@ input[type='color'] { background: transparent; padding: 4px; }
 .budget-track span { display: block; height: 8px; border-radius: 4px; min-width: 4px; }
 .budget-amount { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .budget-percent { text-align: end; color: var(--muted); width: 3.5em; font-variant-numeric: tabular-nums; }
-.sim-balance { display: grid; gap: 2px; padding: 14px 16px; border-radius: var(--radius); border: 1px solid; }
-.sim-balance p { font-weight: 600; font-size: 0.9rem; }
-.sim-balance strong { font-size: 1.8rem; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; justify-self: start; }
-.sim-balance span { font-size: 0.85rem; }
-.sim-balance.is-positive { color: var(--ok); background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
-.sim-balance.is-negative { color: var(--no); background: var(--no-soft); border-color: color-mix(in srgb, var(--no) 30%, transparent); }
 .sim-card-numbers .balance-positive { color: var(--ok); font-weight: 600; }
 .sim-card-numbers .balance-negative { color: var(--no); font-weight: 600; }
 .sim-paid { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .sim-paid li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--fill); }
 .sim-paid strong { font-variant-numeric: tabular-nums; }
+.sim-totals { display: grid; gap: 10px; margin-top: 0; }
+.sim-totals dl { margin: 0; display: grid; }
+.sim-totals dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hairline); }
+.sim-totals dl > div:first-child { border-top: 0; }
+.sim-totals dt { color: var(--muted); }
+.sim-totals dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sim-totals .is-positive dd { color: var(--ok); }
+.sim-totals .is-negative dd { color: var(--no); }
+.sim-totals .is-total { padding: 12px 14px; margin-top: 6px; border-radius: 14px; border-top: 0; }
+.sim-totals .is-total.is-positive { background: var(--ok-soft); }
+.sim-totals .is-total.is-negative { background: var(--no-soft); }
+.sim-totals .is-total dt { color: var(--ink); font-weight: 600; }
+.sim-totals .is-total dd { font-size: 1.4rem; }

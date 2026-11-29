@@ -1,6 +1,6 @@
 import { ValidationError } from './errors.ts'
 import { EXPENSE_CATEGORIES, type Expense } from './expenses.ts'
-import { portionQuote } from './venuePrice.ts'
+import { venueCost } from './venuePrice.ts'
 import type { VenueQuestion } from './venueQuestions.ts'
 import { offerTitle, type Venue } from './venues.ts'
 
@@ -131,7 +131,11 @@ export interface SimulationResult {
   total: number
   /** What each guest has to give, in whole shekels rounded up, for gifts to cover the whole event. */
   perGuestToCover: number
-  /** Expected gifts minus the total, in agorot; null when no expected gift is filled in. */
+  /** Expected gifts (average gift times guests), in agorot; null when no expected gift is filled in. */
+  gifts: number | null
+  /** Expected gifts minus the venue alone. */
+  giftsMinusVenue: number | null
+  /** Expected gifts minus everything; positive means the gifts cover the wedding. */
   balance: number | null
 }
 
@@ -151,10 +155,10 @@ export function simulate(
     const offer = venue?.offers.find((item) => item.id === sim.offerId)
     if (venue && offer) {
       venueLabel = `${venue.name} · ${offerTitle(offer)}`
-      const quote = portionQuote(questions, offer.answers, sim.guests)
-      if (quote && !quote.missingGuests) {
-        billedGuests = Math.max(sim.guests, quote.heads)
-        venueTotal = Math.round(quote.amount * 100) * billedGuests
+      const cost = venueCost(questions, offer.answers, sim.guests)
+      if (cost) {
+        billedGuests = cost.billedGuests
+        venueTotal = Math.round(cost.total * 100)
       }
     } else {
       venueLabel = 'הצעה שנמחקה'
@@ -163,6 +167,8 @@ export function simulate(
   const extrasTotal = [...paid, ...sim.extras].reduce((sum, extra) => sum + extra.amount, 0)
   const total = (venueTotal ?? 0) + extrasTotal
   const perGuestToCover = sim.guests > 0 ? Math.ceil(total / sim.guests / 100) : 0
-  const balance = sim.expectedGift > 0 ? sim.expectedGift * sim.guests - total : null
-  return { venueLabel, venueTotal, billedGuests, extrasTotal, total, perGuestToCover, balance }
+  const gifts = sim.expectedGift > 0 ? sim.expectedGift * sim.guests : null
+  const giftsMinusVenue = gifts === null ? null : gifts - (venueTotal ?? 0)
+  const balance = gifts === null ? null : gifts - total
+  return { venueLabel, venueTotal, billedGuests, extrasTotal, total, perGuestToCover, gifts, giftsMinusVenue, balance }
 }

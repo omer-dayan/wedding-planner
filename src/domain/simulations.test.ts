@@ -16,6 +16,21 @@ describe('simulations', () => {
     expect(simulate({ ...base, expectedGift: 35000 }, [], []).balance).toBe(-1_500_000)
   })
 
+  it('adds the hall tax once instead of multiplying it with the guests', () => {
+    const questions = [
+      { id: 'q_price', label: 'מחיר לראש', type: 'number', pricePart: 'base' },
+      { id: 'q_tax', label: 'מס אולם', type: 'number', pricePart: 'split' },
+      { id: 'q_min', label: 'מינימום אורחים', type: 'number', pricePart: 'guests' },
+    ] as VenueQuestion[]
+    const venue = { id: 'v1', name: 'האחוזה', offers: [{ id: 'o1', date: '', month: 0, weekday: '', answers: { q_price: '552', q_tax: '13500', q_min: '250' } }] } as unknown as Venue
+    const offer = { ...base, source: 'offer' as const, venueId: 'v1', offerId: 'o1' }
+    expect(simulate({ ...offer, guests: 300 }, [venue], questions).venueTotal).toBe((552 * 300 + 13500) * 100)
+    expect(simulate({ ...offer, guests: 200 }, [venue], questions).venueTotal).toBe((552 * 250 + 13500) * 100)
+    const gifts = simulate({ ...offer, guests: 300, expectedGift: 60000 }, [venue], questions)
+    expect(gifts.gifts).toBe(18_000_000)
+    expect(gifts.giftsMinusVenue).toBe(18_000_000 - 17_910_000)
+  })
+
   it('prices an offer by its per-person quote and bills at least the offer minimum', () => {
     const questions: VenueQuestion[] = [
       { id: 'q_price', label: 'מחיר לראש', type: 'number', pricePart: 'base' },

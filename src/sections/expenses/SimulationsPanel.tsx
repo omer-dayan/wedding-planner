@@ -280,6 +280,16 @@ function SimulationEditor({
   )
 }
 
+/** A money line that is green when it is zero or more and red when it is below zero. */
+function SignedRow({ label, amount, strong = false }: { label: string; amount: number; strong?: boolean }) {
+  return (
+    <div className={`${amount < 0 ? 'is-negative' : 'is-positive'}${strong ? ' is-total' : ''}`}>
+      <dt>{label}</dt>
+      <dd dir="ltr">{amount < 0 ? '−' : '+'}{formatShekels(Math.abs(amount))}</dd>
+    </div>
+  )
+}
+
 function SimulationSummary({ result, extras, guests }: { result: SimulationResult; extras: readonly SimulationExtra[]; guests: number }) {
   const venue = result.venueTotal ?? 0
   const share = (amount: number) => (result.total > 0 ? amount / result.total : 0)
@@ -293,25 +303,6 @@ function SimulationSummary({ result, extras, guests }: { result: SimulationResul
 
   return (
     <section className="sim-summary" aria-label="תוצאות הסימולציה">
-      <div className="sim-heroes">
-        <article className="stat-card stat-total">
-          <p className="stat-label">כל החתונה</p>
-          <p className="stat-value">{formatShekels(result.total)}</p>
-          <p className="stat-hint">אולם {formatShekels(venue)} · ספקים {formatShekels(result.extrasTotal)}</p>
-        </article>
-        <article className="stat-card stat-certain">
-          <p className="stat-label">כל אורח צריך לשים</p>
-          <p className="stat-value">{formatShekels(result.perGuestToCover * 100)}</p>
-          <p className="stat-hint">כדי לכסות את כל האירוע, לפי {guests.toLocaleString('he-IL')} אורחים</p>
-        </article>
-      </div>
-      {result.balance !== null && (
-        <article className={`sim-balance ${result.balance < 0 ? 'is-negative' : 'is-positive'}`}>
-          <p>איזון סופי</p>
-          <strong dir="ltr">{result.balance < 0 ? '−' : '+'}{formatShekels(Math.abs(result.balance))}</strong>
-          <span>{result.balance < 0 ? 'המתנות לא יכסו את כל האירוע' : 'המתנות יכסו את כל האירוע'}</span>
-        </article>
-      )}
       {result.venueTotal === null && <p className="hint">להצעה שנבחרה אין עדיין מחיר לראש, אז האולם לא נספר.</p>}
       {result.billedGuests > guests && (
         <p className="hint">האולם מחייב לפי מינימום של {result.billedGuests.toLocaleString('he-IL')} אורחים.</p>
@@ -344,6 +335,19 @@ function SimulationSummary({ result, extras, guests }: { result: SimulationResul
           </table>
         </article>
       )}
+      <article className="panel sim-totals" aria-label="סיכום">
+        <h2>סיכום</h2>
+        <dl>
+          <div><dt>הוצאות אולם</dt><dd>{formatShekels(venue)}</dd></div>
+          <div><dt>הוצאות נוספות</dt><dd>{formatShekels(result.extrasTotal)}</dd></div>
+          <div><dt>סך המתנות</dt><dd>{result.gifts === null ? 'מלאו ממוצע מתנה' : formatShekels(result.gifts)}</dd></div>
+          {result.giftsMinusVenue !== null && <SignedRow label="מתנות פחות הוצאות האולם" amount={result.giftsMinusVenue} />}
+          {result.balance !== null && <SignedRow label="מאזן כולל" amount={result.balance} strong />}
+        </dl>
+        <p className="hint">
+          כדי שהמתנות יכסו את כל האירוע, כל אורח צריך לשים {formatShekels(result.perGuestToCover * 100)} (לפי {guests.toLocaleString('he-IL')} אורחים).
+        </p>
+      </article>
     </section>
   )
 }
