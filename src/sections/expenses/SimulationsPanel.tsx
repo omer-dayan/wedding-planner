@@ -5,6 +5,7 @@ import { blockedOn } from '../../domain/blockedDates.ts'
 import { formatShekels } from '../../domain/expenses.ts'
 import {
   createExtra,
+  paidExtras,
   emptySimulation,
   normalizeSimulation,
   simulate,
@@ -35,6 +36,7 @@ export function SimulationsPanel({ manage }: { manage: boolean }) {
   const [simulations, setSimulations] = useState<Simulation[] | null>(null)
   const [venues, setVenues] = useState<Venue[]>([])
   const [guestCount, setGuestCount] = useState(0)
+  const [paid, setPaid] = useState<SimulationExtra[]>([])
   const [open, setOpen] = useState<Simulation | 'new' | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -47,6 +49,7 @@ export function SimulationsPanel({ manage }: { manage: boolean }) {
   ), [app.simulations])
   useEffect(() => app.venues.subscribe(setVenues), [app.venues])
   useEffect(() => app.guests.subscribe((next) => setGuestCount(expectedGuests(next))), [app.guests])
+  useEffect(() => app.expenses.subscribe((next) => setPaid(paidExtras(next))), [app.expenses])
 
   const ordered = useMemo(
     () => (simulations ?? []).slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
@@ -59,6 +62,7 @@ export function SimulationsPanel({ manage }: { manage: boolean }) {
         key={open === 'new' ? 'new' : open.id}
         saved={open === 'new' ? null : open}
         venues={venues}
+        paid={paid}
         guestCount={guestCount}
         manage={manage}
         onClose={() => setOpen(null)}
@@ -80,13 +84,13 @@ export function SimulationsPanel({ manage }: { manage: boolean }) {
       ) : (
         <ul className="sim-list">
           {ordered.map((sim) => {
-            const result = simulate(sim, venues, app.venueQuestions)
+            const result = simulate(sim, venues, app.venueQuestions, paid)
             return (
               <li key={sim.id}>
                 <button type="button" className="sim-card" onClick={() => setOpen(sim)}>
                   <span className="sim-card-copy">
                     <strong>{sim.name}</strong>
-                    <span>{result.venueLabel} · {sim.guests.toLocaleString('he-IL')} אורחים · {sim.extras.length} תוספות</span>
+                    <span>{result.venueLabel} · {sim.guests.toLocaleString('he-IL')} אורחים · {sim.extras.length + paid.length} תוספות</span>
                   </span>
                   <span className="sim-card-numbers">
                     <strong>{formatShekels(result.total)}</strong>
@@ -111,12 +115,14 @@ export function SimulationsPanel({ manage }: { manage: boolean }) {
 function SimulationEditor({
   saved,
   venues,
+  paid,
   guestCount,
   manage,
   onClose,
 }: {
   saved: Simulation | null
   venues: readonly Venue[]
+  paid: readonly SimulationExtra[]
   guestCount: number
   manage: boolean
   onClose: () => void
@@ -147,7 +153,7 @@ function SimulationEditor({
     extras: extras.map((extra) => ({ id: extra.id, label: extra.label, amount: toAgorot(extra.amount) })),
   }
   const valid = Number.isFinite(draft.perHead) && Number.isFinite(draft.expectedGift) && draft.guests > 0 && draft.extras.every((extra) => Number.isFinite(extra.amount))
-  const result = valid ? simulate(draft, venues, app.venueQuestions) : null
+  const result = valid ? simulate(draft, venues, app.venueQuestions, paid) : null
   const chosenOffer = venues.find((venue) => venue.id === venueId)?.offers.find((offer) => offer.id === offerId)
   const blocked = chosenOffer ? blockedOn(app.blockedDates, chosenOffer.date) : null
 
@@ -227,6 +233,14 @@ function SimulationEditor({
 
       <section className="panel sim-section">
         <h2>ספקים ותוספות</h2>
+        {paid.length > 0 && (
+          <ul className="sim-paid" aria-label="מה שכבר שולם">
+            {paid.map((extra) => (
+              <li key={extra.id}><span>{extra.label}</span><strong>{formatShekels(extra.amount)}</strong></li>
+            ))}
+          </ul>
+        )}
+        {paid.length > 0 && <p className="hint">נלקח אוטומטית מלשונית ההוצאות. תשלומים לאולם לא נספרים כאן, כי האולם כבר מחושב למעלה.</p>}
         {extras.length === 0 && <p className="hint">דיג׳יי, צלם, שמלה, חליפה, הסעות…</p>}
         {extras.map((extra) => (
           <div key={extra.id} className="sim-extra">
@@ -252,7 +266,7 @@ function SimulationEditor({
         </label>
       </section>
 
-      {result ? <SimulationSummary result={result} extras={draft.extras} guests={draft.guests} /> : <p className="form-error" role="alert">יש להזין מספרים בשקלים ומספר אורחים.</p>}
+      {result ? <SimulationSummary result={result} extras={[...paid, ...draft.extras]} guests={draft.guests} /> : <p className="form-error" role="alert">יש להזין מספרים בשקלים ומספר אורחים.</p>}
 
       {error && <p className="form-error" role="alert">{error}</p>}
       {manage && (

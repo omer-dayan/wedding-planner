@@ -1,4 +1,5 @@
 import { ValidationError } from './errors.ts'
+import { EXPENSE_CATEGORIES, type Expense } from './expenses.ts'
 import { portionQuote } from './venuePrice.ts'
 import type { VenueQuestion } from './venueQuestions.ts'
 import { offerTitle, type Venue } from './venues.ts'
@@ -108,6 +109,17 @@ export function parseStoredSimulation(value: unknown): Simulation | null {
   }
 }
 
+/**
+ * What was already paid, one line per expense category. Venue payments are left out because the
+ * venue line already prices the whole hall, and counting a deposit again would double it.
+ */
+export function paidExtras(expenses: readonly Pick<Expense, 'category' | 'amount'>[]): SimulationExtra[] {
+  return EXPENSE_CATEGORIES.filter((category) => category.id !== 'venue').flatMap((category) => {
+    const amount = expenses.filter((expense) => expense.category === category.id).reduce((sum, expense) => sum + expense.amount, 0)
+    return amount > 0 ? [{ id: `paid_${category.id}`, label: `${category.label} (שולם)`, amount }] : []
+  })
+}
+
 export interface SimulationResult {
   /** What the venue line is called, e.g. "האחוזה · יום חמישי, 10 ביוני 2027". */
   venueLabel: string
@@ -127,6 +139,7 @@ export function simulate(
   sim: SimulationDraft,
   venues: readonly Venue[],
   questions: readonly VenueQuestion[],
+  paid: readonly SimulationExtra[] = [],
 ): SimulationResult {
   let venueLabel = 'אולם'
   let venueTotal: number | null = null
@@ -147,7 +160,7 @@ export function simulate(
       venueLabel = 'הצעה שנמחקה'
     }
   }
-  const extrasTotal = sim.extras.reduce((sum, extra) => sum + extra.amount, 0)
+  const extrasTotal = [...paid, ...sim.extras].reduce((sum, extra) => sum + extra.amount, 0)
   const total = (venueTotal ?? 0) + extrasTotal
   const perGuestToCover = sim.guests > 0 ? Math.ceil(total / sim.guests / 100) : 0
   const balance = sim.expectedGift > 0 ? sim.expectedGift * sim.guests - total : null

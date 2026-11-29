@@ -1460,3 +1460,6 @@ input[type='color'] { background: transparent; padding: 4px; }
 .sim-balance.is-negative { color: var(--no); background: var(--no-soft); border-color: color-mix(in srgb, var(--no) 30%, transparent); }
 .sim-card-numbers .balance-positive { color: var(--ok); font-weight: 600; }
 .sim-card-numbers .balance-negative { color: var(--no); font-weight: 600; }
+.sim-paid { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sim-paid li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--fill); }
+.sim-paid strong { font-variant-numeric: tabular-nums; }

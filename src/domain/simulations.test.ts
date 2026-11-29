@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeSimulation, parseStoredSimulation, simulate, type SimulationDraft } from './simulations.ts'
+import { normalizeSimulation, paidExtras, parseStoredSimulation, simulate, type SimulationDraft } from './simulations.ts'
 import type { Venue } from './venues.ts'
 import type { VenueQuestion } from './venueQuestions.ts'
 
@@ -26,6 +26,17 @@ describe('simulations', () => {
     expect(result.billedGuests).toBe(250)
     expect(result.venueTotal).toBe(12_500_000)
     expect(result.perGuestToCover).toBe(625)
+  })
+
+  it('adds what was already paid per category, leaving venue payments out', () => {
+    const paid = paidExtras([
+      { category: 'photo', amount: 300_000 },
+      { category: 'photo', amount: 200_000 },
+      { category: 'venue', amount: 5_000_000 },
+      { category: 'attire', amount: 100_000 },
+    ])
+    expect(paid.map((extra) => [extra.label, extra.amount])).toEqual([['צילום (שולם)', 500_000], ['לבוש (שולם)', 100_000]])
+    expect(simulate(base, [], [], paid).extrasTotal).toBe(600_000)
   })
 
   it('drops empty extra rows and rejects a nameless simulation', () => {
