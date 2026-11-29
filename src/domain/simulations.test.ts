@@ -3,7 +3,7 @@ import { normalizeSimulation, parseStoredSimulation, simulate, type SimulationDr
 import type { Venue } from './venues.ts'
 import type { VenueQuestion } from './venueQuestions.ts'
 
-const base: SimulationDraft = { name: 'תרחיש א', source: 'manual', venueId: '', offerId: '', perHead: 40000, guests: 300, extras: [] }
+const base: SimulationDraft = { name: 'תרחיש א', source: 'manual', venueId: '', offerId: '', perHead: 40000, guests: 300, expectedGift: 0, extras: [] }
 
 describe('simulations', () => {
   it('adds the venue and the extras, and divides the total by the guests rounded up', () => {
@@ -11,6 +11,9 @@ describe('simulations', () => {
     expect(result.venueTotal).toBe(12_000_000)
     expect(result.total).toBe(13_000_000)
     expect(result.perGuestToCover).toBe(434)
+    expect(result.balance).toBeNull()
+    expect(simulate({ ...base, expectedGift: 45000 }, [], []).balance).toBe(1_500_000)
+    expect(simulate({ ...base, expectedGift: 35000 }, [], []).balance).toBe(-1_500_000)
   })
 
   it('prices an offer by its per-person quote and bills at least the offer minimum', () => {

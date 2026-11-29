@@ -19,6 +19,8 @@ export interface SimulationDraft {
   /** Manual price per guest, in agorot. */
   perHead: number
   guests: number
+  /** What guests are expected to give on average, in agorot. 0 when not filled in. */
+  expectedGift: number
   extras: SimulationExtra[]
 }
 
@@ -33,7 +35,7 @@ const ID = /^[A-Za-z0-9_-]{1,80}$/
 const MAX_AGOROT = 1_000_000_000
 
 export function emptySimulation(guests = 0): SimulationDraft {
-  return { name: '', source: 'manual', venueId: '', offerId: '', perHead: 0, guests, extras: [] }
+  return { name: '', source: 'manual', venueId: '', offerId: '', perHead: 0, guests, expectedGift: 0, extras: [] }
 }
 
 export function createExtra(label = '', amount = 0): SimulationExtra {
@@ -48,6 +50,7 @@ export function normalizeSimulation(input: SimulationDraft): SimulationDraft {
   if (input.source === 'offer' && (!ID.test(input.venueId) || !ID.test(input.offerId))) errors.push('simulation-offer')
   if (!Number.isInteger(input.perHead) || input.perHead < 0 || input.perHead > MAX_AGOROT) errors.push('simulation-amount')
   if (!Number.isInteger(input.guests) || input.guests < 1 || input.guests > 5000) errors.push('simulation-guests')
+  if (!Number.isInteger(input.expectedGift) || input.expectedGift < 0 || input.expectedGift > MAX_AGOROT) errors.push('simulation-amount')
   const extras: SimulationExtra[] = []
   for (const extra of input.extras) {
     const label = extra.label.trim().replace(/\s+/g, ' ')
@@ -66,6 +69,7 @@ export function normalizeSimulation(input: SimulationDraft): SimulationDraft {
     offerId: offer ? input.offerId : '',
     perHead: offer ? 0 : input.perHead,
     guests: input.guests,
+    expectedGift: input.expectedGift,
     extras,
   }
 }
@@ -84,6 +88,7 @@ export function parseStoredSimulation(value: unknown): Simulation | null {
       offerId: text(record.offerId),
       perHead: number(record.perHead),
       guests: number(record.guests),
+      expectedGift: typeof record.expectedGift === 'number' ? record.expectedGift : 0,
       extras: Array.isArray(record.extras)
         ? record.extras.map((entry) => {
           const extra = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>
@@ -114,6 +119,8 @@ export interface SimulationResult {
   total: number
   /** What each guest has to give, in whole shekels rounded up, for gifts to cover the whole event. */
   perGuestToCover: number
+  /** Expected gifts minus the total, in agorot; null when no expected gift is filled in. */
+  balance: number | null
 }
 
 export function simulate(
@@ -143,5 +150,6 @@ export function simulate(
   const extrasTotal = sim.extras.reduce((sum, extra) => sum + extra.amount, 0)
   const total = (venueTotal ?? 0) + extrasTotal
   const perGuestToCover = sim.guests > 0 ? Math.ceil(total / sim.guests / 100) : 0
-  return { venueLabel, venueTotal, billedGuests, extrasTotal, total, perGuestToCover }
+  const balance = sim.expectedGift > 0 ? sim.expectedGift * sim.guests - total : null
+  return { venueLabel, venueTotal, billedGuests, extrasTotal, total, perGuestToCover, balance }
 }

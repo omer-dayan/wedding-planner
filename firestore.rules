@@ -200,13 +200,14 @@ service cloud.firestore {
     }
 
     function validSimulation(data) {
-      return data.keys().hasOnly(['name', 'source', 'venueId', 'offerId', 'perHead', 'guests', 'extras', 'addedByEmail', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'source', 'venueId', 'offerId', 'perHead', 'guests', 'expectedGift', 'extras', 'addedByEmail', 'createdAt', 'updatedAt'])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 80
         && data.source in ['offer', 'manual']
         && data.venueId is string && data.venueId.size() <= 80
         && data.offerId is string && data.offerId.size() <= 80
         && data.perHead is int && data.perHead >= 0 && data.perHead <= 1000000000
         && data.guests is int && data.guests >= 1 && data.guests <= 5000
+        && (!data.keys().hasAny(['expectedGift']) || (data.expectedGift is int && data.expectedGift >= 0 && data.expectedGift <= 1000000000))
         && data.extras is list && data.extras.size() <= 40
         && data.addedByEmail is string && data.addedByEmail.size() < 200
         && data.createdAt is string

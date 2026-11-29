@@ -91,6 +91,11 @@ export function SimulationsPanel({ manage }: { manage: boolean }) {
                   <span className="sim-card-numbers">
                     <strong>{formatShekels(result.total)}</strong>
                     <span>{formatShekels(result.perGuestToCover * 100)} לאורח</span>
+                    {result.balance !== null && (
+                      <span className={result.balance < 0 ? 'balance-negative' : 'balance-positive'} dir="ltr">
+                        {result.balance < 0 ? '−' : '+'}{formatShekels(Math.abs(result.balance))}
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>
@@ -123,6 +128,7 @@ function SimulationEditor({
   const [offerKey, setOfferKey] = useState(start.venueId ? `${start.venueId}|${start.offerId}` : '')
   const [perHead, setPerHead] = useState(toShekels(start.perHead))
   const [guests, setGuests] = useState(String(start.guests))
+  const [expectedGift, setExpectedGift] = useState(toShekels(start.expectedGift))
   const [extras, setExtras] = useState<Array<{ id: string; label: string; amount: string }>>(
     start.extras.map((extra) => ({ id: extra.id, label: extra.label, amount: toShekels(extra.amount) })),
   )
@@ -137,9 +143,10 @@ function SimulationEditor({
     offerId,
     perHead: toAgorot(perHead),
     guests: Math.round(Number(guests)),
+    expectedGift: toAgorot(expectedGift),
     extras: extras.map((extra) => ({ id: extra.id, label: extra.label, amount: toAgorot(extra.amount) })),
   }
-  const valid = Number.isFinite(draft.perHead) && draft.guests > 0 && draft.extras.every((extra) => Number.isFinite(extra.amount))
+  const valid = Number.isFinite(draft.perHead) && Number.isFinite(draft.expectedGift) && draft.guests > 0 && draft.extras.every((extra) => Number.isFinite(extra.amount))
   const result = valid ? simulate(draft, venues, app.venueQuestions) : null
   const chosenOffer = venues.find((venue) => venue.id === venueId)?.offers.find((offer) => offer.id === offerId)
   const blocked = chosenOffer ? blockedOn(app.blockedDates, chosenOffer.date) : null
@@ -237,6 +244,14 @@ function SimulationEditor({
         )}
       </section>
 
+      <section className="panel sim-section">
+        <h2>מתנות</h2>
+        <label className="field">
+          <span>כמה אורח ישים בממוצע בפועל (₪)</span>
+          <input value={expectedGift} inputMode="decimal" disabled={!manage} placeholder="למשל 500" onChange={(event) => setExpectedGift(event.target.value)} />
+        </label>
+      </section>
+
       {result ? <SimulationSummary result={result} extras={draft.extras} guests={draft.guests} /> : <p className="form-error" role="alert">יש להזין מספרים בשקלים ומספר אורחים.</p>}
 
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -276,6 +291,13 @@ function SimulationSummary({ result, extras, guests }: { result: SimulationResul
           <p className="stat-hint">כדי לכסות את כל האירוע, לפי {guests.toLocaleString('he-IL')} אורחים</p>
         </article>
       </div>
+      {result.balance !== null && (
+        <article className={`sim-balance ${result.balance < 0 ? 'is-negative' : 'is-positive'}`}>
+          <p>איזון סופי</p>
+          <strong dir="ltr">{result.balance < 0 ? '−' : '+'}{formatShekels(Math.abs(result.balance))}</strong>
+          <span>{result.balance < 0 ? 'המתנות לא יכסו את כל האירוע' : 'המתנות יכסו את כל האירוע'}</span>
+        </article>
+      )}
       {result.venueTotal === null && <p className="hint">להצעה שנבחרה אין עדיין מחיר לראש, אז האולם לא נספר.</p>}
       {result.billedGuests > guests && (
         <p className="hint">האולם מחייב לפי מינימום של {result.billedGuests.toLocaleString('he-IL')} אורחים.</p>
