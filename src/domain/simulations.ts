@@ -1,0 +1,147 @@
+import { ValidationError } from './errors.ts'
+import { portionQuote } from './venuePrice.ts'
+import type { VenueQuestion } from './venueQuestions.ts'
+import { offerTitle, type Venue } from './venues.ts'
+
+/** A named cost added on top of the venue, such as a DJ or a suit. Amounts are agorot. */
+export interface SimulationExtra {
+  id: string
+  label: string
+  amount: number
+}
+
+export interface SimulationDraft {
+  name: string
+  /** 'offer' prices the venue from a saved venue offer; 'manual' uses perHead. */
+  source: 'offer' | 'manual'
+  venueId: string
+  offerId: string
+  /** Manual price per guest, in agorot. */
+  perHead: number
+  guests: number
+  extras: SimulationExtra[]
+}
+
+export interface Simulation extends SimulationDraft {
+  id: string
+  addedByEmail: string
+  createdAt: string
+  updatedAt: string
+}
+
+const ID = /^[A-Za-z0-9_-]{1,80}$/
+const MAX_AGOROT = 1_000_000_000
+
+export function emptySimulation(guests = 0): SimulationDraft {
+  return { name: '', source: 'manual', venueId: '', offerId: '', perHead: 0, guests, extras: [] }
+}
+
+export function createExtra(label = '', amount = 0): SimulationExtra {
+  return { id: `x_${crypto.randomUUID()}`, label, amount }
+}
+
+export function normalizeSimulation(input: SimulationDraft): SimulationDraft {
+  const name = input.name.trim().replace(/\s+/g, ' ')
+  const errors: string[] = []
+  if (!name || name.length > 80) errors.push('simulation-name')
+  if (input.source !== 'offer' && input.source !== 'manual') errors.push('simulation-source')
+  if (input.source === 'offer' && (!ID.test(input.venueId) || !ID.test(input.offerId))) errors.push('simulation-offer')
+  if (!Number.isInteger(input.perHead) || input.perHead < 0 || input.perHead > MAX_AGOROT) errors.push('simulation-amount')
+  if (!Number.isInteger(input.guests) || input.guests < 1 || input.guests > 5000) errors.push('simulation-guests')
+  const extras: SimulationExtra[] = []
+  for (const extra of input.extras) {
+    const label = extra.label.trim().replace(/\s+/g, ' ')
+    if (!label && !extra.amount) continue
+    if (!label || label.length > 60 || !ID.test(extra.id)) errors.push('simulation-extra')
+    else if (!Number.isInteger(extra.amount) || extra.amount < 0 || extra.amount > MAX_AGOROT) errors.push('simulation-amount')
+    else extras.push({ id: extra.id, label, amount: extra.amount })
+  }
+  if (extras.length > 40) errors.push('simulation-extra')
+  if (errors.length > 0) throw new ValidationError([...new Set(errors)])
+  const offer = input.source === 'offer'
+  return {
+    name,
+    source: input.source,
+    venueId: offer ? input.venueId : '',
+    offerId: offer ? input.offerId : '',
+    perHead: offer ? 0 : input.perHead,
+    guests: input.guests,
+    extras,
+  }
+}
+
+export function parseStoredSimulation(value: unknown): Simulation | null {
+  if (!value || typeof value !== 'object') return null
+  const record = value as Record<string, unknown>
+  if (typeof record.id !== 'string' || !record.id) return null
+  const text = (field: unknown) => (typeof field === 'string' ? field : '')
+  const number = (field: unknown) => (typeof field === 'number' ? field : Number.NaN)
+  try {
+    const draft = normalizeSimulation({
+      name: text(record.name),
+      source: record.source === 'offer' ? 'offer' : 'manual',
+      venueId: text(record.venueId),
+      offerId: text(record.offerId),
+      perHead: number(record.perHead),
+      guests: number(record.guests),
+      extras: Array.isArray(record.extras)
+        ? record.extras.map((entry) => {
+          const extra = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>
+          return { id: text(extra.id), label: text(extra.label), amount: number(extra.amount) }
+        })
+        : [],
+    })
+    return {
+      id: record.id,
+      ...draft,
+      addedByEmail: text(record.addedByEmail),
+      createdAt: text(record.createdAt) || new Date(0).toISOString(),
+      updatedAt: text(record.updatedAt) || new Date(0).toISOString(),
+    }
+  } catch {
+    return null
+  }
+}
+
+export interface SimulationResult {
+  /** What the venue line is called, e.g. "האחוזה · יום חמישי, 10 ביוני 2027". */
+  venueLabel: string
+  /** Venue cost in agorot, or null when the chosen offer has no price or no longer exists. */
+  venueTotal: number | null
+  /** Guests the venue charges for: the guest count, or the offer's minimum when that is higher. */
+  billedGuests: number
+  extrasTotal: number
+  total: number
+  /** What each guest has to give, in whole shekels rounded up, for gifts to cover the whole event. */
+  perGuestToCover: number
+}
+
+export function simulate(
+  sim: SimulationDraft,
+  venues: readonly Venue[],
+  questions: readonly VenueQuestion[],
+): SimulationResult {
+  let venueLabel = 'אולם'
+  let venueTotal: number | null = null
+  let billedGuests = sim.guests
+  if (sim.source === 'manual') {
+    venueTotal = sim.perHead * sim.guests
+  } else {
+    const venue = venues.find((item) => item.id === sim.venueId)
+    const offer = venue?.offers.find((item) => item.id === sim.offerId)
+    if (venue && offer) {
+      venueLabel = `${venue.name} · ${offerTitle(offer)}`
+      const quote = portionQuote(questions, offer.answers, sim.guests)
+      if (quote && !quote.missingGuests) {
+        billedGuests = Math.max(sim.guests, quote.heads)
+        venueTotal = Math.round(quote.amount * 100) * billedGuests
+      }
+    } else {
+      venueLabel = 'הצעה שנמחקה'
+    }
+  }
+  const extrasTotal = sim.extras.reduce((sum, extra) => sum + extra.amount, 0)
+  const total = (venueTotal ?? 0) + extrasTotal
+  const perGuestToCover = sim.guests > 0 ? Math.ceil(total / sim.guests / 100) : 0
+  return { venueLabel, venueTotal, billedGuests, extrasTotal, total, perGuestToCover }
+}

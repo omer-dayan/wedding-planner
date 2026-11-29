@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest'
+import { normalizeSimulation, parseStoredSimulation, simulate, type SimulationDraft } from './simulations.ts'
+import type { Venue } from './venues.ts'
+import type { VenueQuestion } from './venueQuestions.ts'
+
+const base: SimulationDraft = { name: 'תרחיש א', source: 'manual', venueId: '', offerId: '', perHead: 40000, guests: 300, extras: [] }
+
+describe('simulations', () => {
+  it('adds the venue and the extras, and divides the total by the guests rounded up', () => {
+    const result = simulate({ ...base, extras: [{ id: 'x_dj', label: 'דיג׳יי', amount: 1_000_000 }] }, [], [])
+    expect(result.venueTotal).toBe(12_000_000)
+    expect(result.total).toBe(13_000_000)
+    expect(result.perGuestToCover).toBe(434)
+  })
+
+  it('prices an offer by its per-person quote and bills at least the offer minimum', () => {
+    const questions: VenueQuestion[] = [
+      { id: 'q_price', label: 'מחיר לראש', type: 'number', pricePart: 'base' },
+      { id: 'q_min', label: 'מינימום אורחים', type: 'number', pricePart: 'guests' },
+    ] as VenueQuestion[]
+    const venue = { id: 'v1', name: 'האחוזה', offers: [{ id: 'o1', date: '', month: 0, weekday: '', answers: { q_price: '500', q_min: '250' } }] } as unknown as Venue
+    const result = simulate({ ...base, source: 'offer', venueId: 'v1', offerId: 'o1', guests: 200 }, [venue], questions)
+    expect(result.billedGuests).toBe(250)
+    expect(result.venueTotal).toBe(12_500_000)
+    expect(result.perGuestToCover).toBe(625)
+  })
+
+  it('drops empty extra rows and rejects a nameless simulation', () => {
+    expect(normalizeSimulation({ ...base, extras: [{ id: 'x_a', label: '  ', amount: 0 }] }).extras).toEqual([])
+    expect(() => normalizeSimulation({ ...base, name: ' ' })).toThrow(/simulation-name/)
+    expect(parseStoredSimulation({ id: 's1', ...base })?.guests).toBe(300)
+  })
+})

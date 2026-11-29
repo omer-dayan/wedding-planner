@@ -198,6 +198,7 @@ function WeddingSession({
   const songs = useMemo(() => services.createSongRepository(wedding.id, activity), [services, wedding.id, activity])
   const venues = useMemo(() => services.createVenueRepository(wedding.id, activity), [services, wedding.id, activity])
   const expenses = useMemo(() => services.createExpenseRepository(wedding.id, activity), [services, wedding.id, activity])
+  const simulations = useMemo(() => services.createSimulationRepository(wedding.id), [services, wedding.id])
   const canEditDate = isCoupleOrOwner(wedding, user.email)
   const value: AppServices = {
     mode: 'cloud',
@@ -205,6 +206,7 @@ function WeddingSession({
     songs,
     venues,
     expenses,
+    simulations,
     activity,
     activityComments,
     user,

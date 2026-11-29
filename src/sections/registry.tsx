@@ -18,6 +18,6 @@ export const sections: readonly AppSection[] = [
   { id: 'guests', label: 'מוזמנים', Component: GuestListPage },
   { id: 'music', label: 'מוזיקה', Component: MusicPage },
   { id: 'venues', label: 'אולמות', Component: VenuesPage },
-  { id: 'expenses', label: 'הוצאות', Component: ExpensesPage },
+  { id: 'expenses', label: 'תקציב', Component: ExpensesPage },
   { id: 'settings', label: 'הגדרות', Component: SettingsPage },
 ]

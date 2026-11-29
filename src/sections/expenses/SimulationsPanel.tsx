@@ -1,0 +1,313 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import { useAppServices } from '../../app/useAppServices.ts'
+import { blockedOn } from '../../domain/blockedDates.ts'
+import { formatShekels } from '../../domain/expenses.ts'
+import {
+  createExtra,
+  emptySimulation,
+  normalizeSimulation,
+  simulate,
+  type Simulation,
+  type SimulationDraft,
+  type SimulationExtra,
+  type SimulationResult,
+} from '../../domain/simulations.ts'
+import { formatPortionPrice, portionQuote } from '../../domain/venuePrice.ts'
+import { offerTitle, type Venue } from '../../domain/venues.ts'
+import type { Guest } from '../../domain/types.ts'
+import { Fab } from '../../ui/Fab.tsx'
+import { messageFrom } from '../../ui/messageFrom.ts'
+import { useAction } from '../../ui/useAction.ts'
+
+/** People expected at the wedding: everyone not declined, children included. */
+function expectedGuests(guests: readonly Guest[]): number {
+  return guests
+    .filter((guest) => guest.rsvp !== 'declined')
+    .reduce((sum, guest) => sum + guest.partySize + guest.childrenSmall + guest.childrenOlder, 0)
+}
+
+const toShekels = (agorot: number) => (agorot ? String(agorot / 100) : '')
+const toAgorot = (shekels: string) => (shekels.trim() === '' ? 0 : Math.round(Number(shekels.replace(/[,₪\s]/g, '')) * 100))
+
+export function SimulationsPanel({ manage }: { manage: boolean }) {
+  const app = useAppServices()
+  const [simulations, setSimulations] = useState<Simulation[] | null>(null)
+  const [venues, setVenues] = useState<Venue[]>([])
+  const [guestCount, setGuestCount] = useState(0)
+  const [open, setOpen] = useState<Simulation | 'new' | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => app.simulations.subscribe(
+    (next) => {
+      setSimulations(next)
+      setLoadError(null)
+    },
+    (failure) => setLoadError(messageFrom(failure)),
+  ), [app.simulations])
+  useEffect(() => app.venues.subscribe(setVenues), [app.venues])
+  useEffect(() => app.guests.subscribe((next) => setGuestCount(expectedGuests(next))), [app.guests])
+
+  const ordered = useMemo(
+    () => (simulations ?? []).slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [simulations],
+  )
+
+  if (open) {
+    return (
+      <SimulationEditor
+        key={open === 'new' ? 'new' : open.id}
+        saved={open === 'new' ? null : open}
+        venues={venues}
+        guestCount={guestCount}
+        manage={manage}
+        onClose={() => setOpen(null)}
+      />
+    )
+  }
+
+  return (
+    <>
+      {loadError && <p className="form-error" role="alert">{loadError}</p>}
+      {simulations === null ? (
+        <p className="hint">טוען סימולציות…</p>
+      ) : ordered.length === 0 ? (
+        <div className="empty">
+          <h2>עדיין אין סימולציות</h2>
+          <p>בחרו הצעה מאולם או מחיר לראש, הוסיפו ספקים, ותראו כמה כל אורח צריך לשים.</p>
+          {manage && <button type="button" className="btn btn-primary" onClick={() => setOpen('new')}>סימולציה חדשה</button>}
+        </div>
+      ) : (
+        <ul className="sim-list">
+          {ordered.map((sim) => {
+            const result = simulate(sim, venues, app.venueQuestions)
+            return (
+              <li key={sim.id}>
+                <button type="button" className="sim-card" onClick={() => setOpen(sim)}>
+                  <span className="sim-card-copy">
+                    <strong>{sim.name}</strong>
+                    <span>{result.venueLabel} · {sim.guests.toLocaleString('he-IL')} אורחים · {sim.extras.length} תוספות</span>
+                  </span>
+                  <span className="sim-card-numbers">
+                    <strong>{formatShekels(result.total)}</strong>
+                    <span>{formatShekels(result.perGuestToCover * 100)} לאורח</span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {manage && <Fab label="סימולציה חדשה" onClick={() => setOpen('new')} />}
+    </>
+  )
+}
+
+function SimulationEditor({
+  saved,
+  venues,
+  guestCount,
+  manage,
+  onClose,
+}: {
+  saved: Simulation | null
+  venues: readonly Venue[]
+  guestCount: number
+  manage: boolean
+  onClose: () => void
+}) {
+  const app = useAppServices()
+  const start = saved ?? { ...emptySimulation(guestCount || 100), name: `סימולציה ${new Date().toLocaleDateString('he-IL')}` }
+  const [name, setName] = useState(start.name)
+  const [source, setSource] = useState<SimulationDraft['source']>(saved ? saved.source : venues.some((venue) => venue.offers.length > 0) ? 'offer' : 'manual')
+  const [offerKey, setOfferKey] = useState(start.venueId ? `${start.venueId}|${start.offerId}` : '')
+  const [perHead, setPerHead] = useState(toShekels(start.perHead))
+  const [guests, setGuests] = useState(String(start.guests))
+  const [extras, setExtras] = useState<Array<{ id: string; label: string; amount: string }>>(
+    start.extras.map((extra) => ({ id: extra.id, label: extra.label, amount: toShekels(extra.amount) })),
+  )
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const { busy, error, run } = useAction()
+
+  const [venueId = '', offerId = ''] = offerKey.split('|')
+  const draft: SimulationDraft = {
+    name,
+    source,
+    venueId,
+    offerId,
+    perHead: toAgorot(perHead),
+    guests: Math.round(Number(guests)),
+    extras: extras.map((extra) => ({ id: extra.id, label: extra.label, amount: toAgorot(extra.amount) })),
+  }
+  const valid = Number.isFinite(draft.perHead) && draft.guests > 0 && draft.extras.every((extra) => Number.isFinite(extra.amount))
+  const result = valid ? simulate(draft, venues, app.venueQuestions) : null
+  const chosenOffer = venues.find((venue) => venue.id === venueId)?.offers.find((offer) => offer.id === offerId)
+  const blocked = chosenOffer ? blockedOn(app.blockedDates, chosenOffer.date) : null
+
+  function updateExtra(id: string, patch: Partial<{ label: string; amount: string }>) {
+    setExtras((current) => current.map((extra) => (extra.id === id ? { ...extra, ...patch } : extra)))
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    await run(async () => {
+      const clean = normalizeSimulation(draft)
+      if (saved) await app.simulations.update(saved.id, clean)
+      else await app.simulations.create(clean, app.user?.email ?? '')
+      onClose()
+    })
+  }
+
+  async function remove() {
+    if (!saved) return
+    await run(async () => {
+      await app.simulations.remove(saved.id)
+      onClose()
+    })
+  }
+
+  return (
+    <form className="sim-editor" onSubmit={(event) => void save(event)}>
+      <button type="button" className="btn btn-ghost btn-small sim-back" onClick={onClose}>→ כל הסימולציות</button>
+      <label className="field">
+        <span>שם הסימולציה</span>
+        <input value={name} maxLength={80} disabled={!manage} onChange={(event) => setName(event.target.value)} />
+      </label>
+
+      <section className="panel sim-section">
+        <h2>אולם</h2>
+        <div className="segment" role="group" aria-label="מקור מחיר האולם">
+          <button type="button" className={source === 'offer' ? 'segment-on' : undefined} disabled={!manage} onClick={() => setSource('offer')}>הצעה שקיבלנו</button>
+          <button type="button" className={source === 'manual' ? 'segment-on' : undefined} disabled={!manage} onClick={() => setSource('manual')}>מחיר ידני</button>
+        </div>
+        {source === 'offer' ? (
+          <label className="field">
+            <span>הצעה</span>
+            <select value={offerKey} disabled={!manage} onChange={(event) => setOfferKey(event.target.value)}>
+              <option value="">בחרו הצעה</option>
+              {venues.map((venue) => venue.offers.length > 0 && (
+                <optgroup key={venue.id} label={venue.name}>
+                  {venue.offers.map((offer) => {
+                    const quote = portionQuote(app.venueQuestions, offer.answers, Number(guests) || guestCount)
+                    const isBlocked = blockedOn(app.blockedDates, offer.date)
+                    return (
+                      <option key={offer.id} value={`${venue.id}|${offer.id}`}>
+                        {offerTitle(offer)}{quote ? ` · ${formatPortionPrice(quote.amount)}` : ' · בלי מחיר'}{isBlocked ? ' · תאריך חסום' : ''}
+                      </option>
+                    )
+                  })}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label className="field">
+            <span>מחיר לראש (₪)</span>
+            <input value={perHead} inputMode="decimal" disabled={!manage} onChange={(event) => setPerHead(event.target.value)} placeholder="למשל 450" />
+          </label>
+        )}
+        {blocked && <p className="venue-offer-warning" role="alert">התאריך של ההצעה הזו חסום{blocked.reason ? `: ${blocked.reason}` : ''}</p>}
+        <label className="field">
+          <span>כמות אורחים</span>
+          <input value={guests} inputMode="numeric" type="number" min={1} max={5000} disabled={!manage} onChange={(event) => setGuests(event.target.value)} />
+        </label>
+        {manage && guestCount > 0 && Number(guests) !== guestCount && (
+          <button type="button" className="text-button" onClick={() => setGuests(String(guestCount))}>
+            לפי רשימת המוזמנים: {guestCount.toLocaleString('he-IL')}
+          </button>
+        )}
+      </section>
+
+      <section className="panel sim-section">
+        <h2>ספקים ותוספות</h2>
+        {extras.length === 0 && <p className="hint">דיג׳יי, צלם, שמלה, חליפה, הסעות…</p>}
+        {extras.map((extra) => (
+          <div key={extra.id} className="sim-extra">
+            <input aria-label="שם התוספת" value={extra.label} maxLength={60} disabled={!manage} placeholder="למשל דיג׳יי" onChange={(event) => updateExtra(extra.id, { label: event.target.value })} />
+            <input aria-label={`סכום עבור ${extra.label || 'התוספת'}`} value={extra.amount} inputMode="decimal" disabled={!manage} placeholder="₪" onChange={(event) => updateExtra(extra.id, { amount: event.target.value })} />
+            {manage && (
+              <button type="button" className="icon-btn" aria-label={`הסרת ${extra.label || 'התוספת'}`} onClick={() => setExtras((current) => current.filter((item) => item.id !== extra.id))}>×</button>
+            )}
+          </div>
+        ))}
+        {manage && (
+          <button type="button" className="btn btn-ghost" disabled={extras.length >= 40} onClick={() => setExtras((current) => [...current, { ...createExtra(), amount: '' }])}>
+            + הוספת ספק
+          </button>
+        )}
+      </section>
+
+      {result ? <SimulationSummary result={result} extras={draft.extras} guests={draft.guests} /> : <p className="form-error" role="alert">יש להזין מספרים בשקלים ומספר אורחים.</p>}
+
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {manage && (
+        <div className="form-actions">
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'שומר…' : saved ? 'שמירת שינויים' : 'שמירת סימולציה'}</button>
+          {saved && !confirmDelete && <button type="button" className="btn btn-ghost" onClick={() => setConfirmDelete(true)}>מחיקה</button>}
+          {saved && confirmDelete && <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void remove()}>למחוק את {saved.name}?</button>}
+        </div>
+      )}
+    </form>
+  )
+}
+
+function SimulationSummary({ result, extras, guests }: { result: SimulationResult; extras: readonly SimulationExtra[]; guests: number }) {
+  const venue = result.venueTotal ?? 0
+  const share = (amount: number) => (result.total > 0 ? amount / result.total : 0)
+  const percent = (amount: number) => `${Math.round(share(amount) * 100)}%`
+  const rows = [
+    { id: 'venue', label: result.venueLabel, amount: venue, group: 'venue' as const },
+    ...extras.filter((extra) => extra.amount > 0).slice().sort((a, b) => b.amount - a.amount)
+      .map((extra) => ({ id: extra.id, label: extra.label, amount: extra.amount, group: 'supplier' as const })),
+  ]
+  const largest = Math.max(...rows.map((row) => row.amount), 1)
+
+  return (
+    <section className="sim-summary" aria-label="תוצאות הסימולציה">
+      <div className="sim-heroes">
+        <article className="stat-card stat-total">
+          <p className="stat-label">כל החתונה</p>
+          <p className="stat-value">{formatShekels(result.total)}</p>
+          <p className="stat-hint">אולם {formatShekels(venue)} · ספקים {formatShekels(result.extrasTotal)}</p>
+        </article>
+        <article className="stat-card stat-certain">
+          <p className="stat-label">כל אורח צריך לשים</p>
+          <p className="stat-value">{formatShekels(result.perGuestToCover * 100)}</p>
+          <p className="stat-hint">כדי לכסות את כל האירוע, לפי {guests.toLocaleString('he-IL')} אורחים</p>
+        </article>
+      </div>
+      {result.venueTotal === null && <p className="hint">להצעה שנבחרה אין עדיין מחיר לראש, אז האולם לא נספר.</p>}
+      {result.billedGuests > guests && (
+        <p className="hint">האולם מחייב לפי מינימום של {result.billedGuests.toLocaleString('he-IL')} אורחים.</p>
+      )}
+
+      {result.total > 0 && (
+        <article className="panel budget-split">
+          <h2>התפלגות ההוצאות</h2>
+          <div className="budget-bar" role="img" aria-label={`אולם ${percent(venue)}, ספקים ${percent(result.extrasTotal)}`}>
+            {venue > 0 && <span className="budget-venue" style={{ flexGrow: venue }} title={`אולם · ${formatShekels(venue)} · ${percent(venue)}`} />}
+            {result.extrasTotal > 0 && <span className="budget-supplier" style={{ flexGrow: result.extrasTotal }} title={`ספקים · ${formatShekels(result.extrasTotal)} · ${percent(result.extrasTotal)}`} />}
+          </div>
+          <ul className="budget-legend">
+            <li><span className="swatch budget-venue" aria-hidden="true" />אולם <strong>{percent(venue)}</strong></li>
+            <li><span className="swatch budget-supplier" aria-hidden="true" />ספקים <strong>{percent(result.extrasTotal)}</strong></li>
+          </ul>
+          <table className="budget-rows">
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id} title={`${row.label} · ${formatShekels(row.amount)} · ${percent(row.amount)}`}>
+                  <th scope="row">{row.label}</th>
+                  <td className="budget-track">
+                    <span className={row.group === 'venue' ? 'budget-venue' : 'budget-supplier'} style={{ width: `${(row.amount / largest) * 100}%` }} />
+                  </td>
+                  <td className="budget-amount">{formatShekels(row.amount)}</td>
+                  <td className="budget-percent">{percent(row.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </article>
+      )}
+    </section>
+  )
+}

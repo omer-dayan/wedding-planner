@@ -19,6 +19,10 @@ import { Dialog } from '../../ui/Dialog.tsx'
 import { Fab } from '../../ui/Fab.tsx'
 import { messageFrom } from '../../ui/messageFrom.ts'
 import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
+import { SimulationsPanel } from './SimulationsPanel.tsx'
+
+type BudgetTab = 'simulation' | 'expenses'
+const TAB_KEY = 'wedding-planner.budgetTab'
 
 export function ExpensesPage() {
   const app = useAppServices()
@@ -29,6 +33,22 @@ export function ExpensesPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const manage = isCoupleOrOwner(app.wedding, app.user?.email ?? null)
+  const [tab, setTab] = useState<BudgetTab>(() => {
+    try {
+      return localStorage.getItem(TAB_KEY) === 'expenses' ? 'expenses' : 'simulation'
+    } catch {
+      return 'simulation'
+    }
+  })
+
+  function chooseTab(next: BudgetTab) {
+    setTab(next)
+    try {
+      localStorage.setItem(TAB_KEY, next)
+    } catch {
+      // Remembering the tab is only a convenience.
+    }
+  }
 
   useEffect(() => {
     return app.expenses.subscribe(
@@ -77,10 +97,17 @@ export function ExpensesPage() {
     <section className="page">
       <header className="page-header">
         <div>
-          <h1>הוצאות</h1>
-          <p>כל מה ששולם לחתונה, בשקלים.</p>
+          <h1>תקציב</h1>
+          <p>{tab === 'simulation' ? 'כמה החתונה תעלה, וכמה כל אורח צריך לשים כדי לכסות אותה.' : 'כל מה ששולם לחתונה, בשקלים.'}</p>
         </div>
       </header>
+      <div className="sub-tabs" role="tablist" aria-label="חלקי התקציב">
+        <button type="button" role="tab" aria-selected={tab === 'simulation'} onClick={() => chooseTab('simulation')}>סימולציה</button>
+        <button type="button" role="tab" aria-selected={tab === 'expenses'} onClick={() => chooseTab('expenses')}>הוצאות</button>
+      </div>
+      {tab === 'simulation' && <SimulationsPanel manage={manage} />}
+      {tab === 'expenses' && (
+        <>
       {loadError && <p className="form-error" role="alert">{loadError}</p>}
       {error && !editing && <p className="form-error" role="alert">{error}</p>}
       {!manage && <p className="hint">צפייה בלבד. הוספה ועריכה שמורות לחתן, לכלה ולבעלים.</p>}
@@ -124,6 +151,8 @@ export function ExpensesPage() {
         </>
       )}
       {manage && <Fab label="הוספת הוצאה" onClick={() => setEditing('new')} />}
+        </>
+      )}
       <Dialog open={deleting !== null} title="מחיקת הוצאה" onClose={() => setDeleting(null)}>
         {deleting && (
           <div className="stack-form">
