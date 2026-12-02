@@ -25,6 +25,7 @@ import { geocodeInIsrael } from '../../data/geocode.ts'
 import { blockedOn, type BlockedDate } from '../../domain/blockedDates.ts'
 import { BlockedDatesPanel } from './BlockedDatesPanel.tsx'
 import { VenueMap } from './VenueMap.tsx'
+import { PRICING_MODELS, type PriceTier } from '../../domain/pricing.ts'
 import { summarizeGuests } from '../../domain/stats.ts'
 import type { VenueQuestion } from '../../domain/venueQuestions.ts'
 import { compressImageFile } from '../../ui/compressImage.ts'
@@ -338,7 +339,7 @@ function VenueCard({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const quotes = venue.offers
-    .map((offer) => portionQuote(questions, offer.answers, guestCount))
+    .map((offer) => portionQuote(questions, offer.answers, guestCount, offer))
     .filter((quote) => quote !== null)
   const blockedOffers = venue.offers.filter((offer) => blockedOn(blockedDates, offer.date)).length
   const best = quotes.slice().sort((left, right) => left.amount - right.amount)[0]
@@ -427,7 +428,7 @@ function VenueCard({
           <div className="venue-questions">
             {offers.length === 0 && <p className="hint">עדיין אין הצעות לאולם הזה.</p>}
             {offers.map((offer) => {
-              const quote = portionQuote(questions, offer.answers, guestCount)
+              const quote = portionQuote(questions, offer.answers, guestCount, offer)
               const blocked = blockedOn(blockedDates, offer.date)
               return (
                 <article key={offer.id} className={blocked ? 'venue-offer venue-offer-blocked' : 'venue-offer'}>
@@ -455,6 +456,7 @@ function VenueCard({
                       onChange={(value) => updateOffer(offer.id, { answers: { ...offer.answers, [question.id]: value } })}
                     />
                   ))}
+                  <ContractEditor offer={offer} manage={manage} onChange={(patch) => updateOffer(offer.id, patch)} />
                   <div className="venue-offer-price">
                     <strong>{quote?.total != null ? formatTotalPrice(quote.total) : 'אין עדיין מחיר כולל'}</strong>
                     <span>{quote ? formatPortionPrice(quote.amount) : 'אין מחיר לאדם'}</span>
@@ -549,6 +551,53 @@ function VenueDistances({ venue, places }: { venue: Venue; places: readonly Fami
   const origin = { lat: venue.lat, lng: venue.lng }
   const line = places.map((place) => `${place.name} ${formatDistance(distanceKm(origin, place))}`).join(' · ')
   return <p className="venue-distances">{line}</p>
+}
+
+/** The offer's per-person contract: one flat price, tiers that re-price everyone, or bands priced one by one. */
+function ContractEditor({ offer, manage, onChange }: {
+  offer: VenueOffer
+  manage: boolean
+  onChange: (patch: Partial<VenueOffer>) => void
+}) {
+  const tiers = offer.tiers
+  const setTier = (index: number, patch: Partial<PriceTier>) => onChange({ tiers: tiers.map((tier, at) => (at === index ? { ...tier, ...patch } : tier)) })
+  const number = (value: string) => (value.trim() === '' ? Number.NaN : Number(value))
+  return (
+    <div className="venue-contract">
+      <span className="venue-contract-label">סוג החוזה</span>
+      <div className="segment" role="group" aria-label="סוג החוזה">
+        {PRICING_MODELS.map((model) => (
+          <button key={model.id} type="button" className={offer.pricing === model.id ? 'segment-on' : undefined} disabled={!manage}
+            onClick={() => onChange({ pricing: model.id, tiers: model.id === 'flat' ? [] : tiers })}>
+            {model.label}
+          </button>
+        ))}
+      </div>
+      {offer.pricing === 'tiers' && <p className="hint">המחיר לראש שלמעלה הוא מחיר הבסיס. כשמגיעים למדרגה, כל האורחים עוברים למחיר שלה. למשל 500 ₪, ומ־300 אורחים כולם ב־480 ₪.</p>}
+      {offer.pricing === 'steps' && <p className="hint">המחיר לראש שלמעלה חל על האורחים הראשונים. מכל מדרגה, האורחים הבאים משלמים את המחיר שלה. למשל 265 הראשונים ב־300 ₪, ומהאורח ה־266 ב־485 ₪.</p>}
+      {offer.pricing !== 'flat' && tiers.map((tier, index) => (
+        <div key={index} className="sim-tier">
+          <label className="field">
+            <span>{offer.pricing === 'tiers' ? 'מכמה אורחים' : 'מהאורח מספר'}</span>
+            <input type="number" inputMode="numeric" min={2} max={5000} disabled={!manage} value={Number.isFinite(tier.from) ? tier.from : ''}
+              onChange={(event) => setTier(index, { from: number(event.target.value) })} />
+          </label>
+          <label className="field">
+            <span>מחיר לראש (₪)</span>
+            <input inputMode="decimal" disabled={!manage} value={Number.isFinite(tier.price) ? tier.price : ''}
+              onChange={(event) => setTier(index, { price: number(event.target.value) })} />
+          </label>
+          {manage && <button type="button" className="icon-btn" aria-label="הסרת המדרגה" onClick={() => onChange({ tiers: tiers.filter((_, at) => at !== index) })}>×</button>}
+        </div>
+      ))}
+      {manage && offer.pricing !== 'flat' && (
+        <button type="button" className="btn btn-ghost btn-small" disabled={tiers.length >= 10}
+          onClick={() => onChange({ tiers: [...tiers, { from: Number.NaN, price: Number.NaN }] })}>
+          + הוספת מדרגה
+        </button>
+      )}
+    </div>
+  )
 }
 
 function FilterChip({ active, count, onClick, children }: { active: boolean; count: number; onClick: () => void; children: string }) {

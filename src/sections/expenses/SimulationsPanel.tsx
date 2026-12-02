@@ -13,7 +13,6 @@ import {
   type SimulationDraft,
   type SimulationExtra,
   type SimulationResult,
-  type PricingModel,
 } from '../../domain/simulations.ts'
 import { formatPortionPrice, portionQuote } from '../../domain/venuePrice.ts'
 import { offerTitle, type Venue } from '../../domain/venues.ts'
@@ -135,10 +134,6 @@ function SimulationEditor({
   const [source, setSource] = useState<SimulationDraft['source']>(saved ? saved.source : venues.some((venue) => venue.offers.length > 0) ? 'offer' : 'manual')
   const [offerKey, setOfferKey] = useState(start.venueId ? `${start.venueId}|${start.offerId}` : '')
   const [perHead, setPerHead] = useState(toShekels(start.perHead))
-  const [pricing, setPricing] = useState<PricingModel>(start.pricing)
-  const [tiers, setTiers] = useState<Array<{ key: number; from: string; price: string }>>(
-    start.tiers.map((tier, index) => ({ key: index, from: String(tier.from), price: toShekels(tier.price) })),
-  )
   const [guests, setGuests] = useState(String(start.guests))
   const [committed, setCommitted] = useState(start.committed ? String(start.committed) : '')
   const [expectedGift, setExpectedGift] = useState(toShekels(start.expectedGift))
@@ -165,14 +160,12 @@ function SimulationEditor({
     venueId,
     offerId,
     perHead: toAgorot(perHead),
-    pricing,
-    tiers: tiers.map((tier) => ({ from: Math.round(Number(tier.from)), price: toAgorot(tier.price) })),
     guests: Math.round(Number(guests)),
     committed: committed.trim() === '' ? 0 : Math.round(Number(committed)),
     expectedGift: toAgorot(expectedGift),
     extras: extras.map((extra) => ({ id: extra.id, label: extra.label, amount: toAgorot(extra.amount) })),
   }
-  const valid = Number.isFinite(draft.perHead) && draft.tiers.every((tier) => Number.isFinite(tier.from) && Number.isFinite(tier.price)) && Number.isFinite(draft.expectedGift) && Number.isFinite(draft.committed) && draft.guests > 0 && draft.extras.every((extra) => Number.isFinite(extra.amount))
+  const valid = Number.isFinite(draft.perHead) && Number.isFinite(draft.expectedGift) && Number.isFinite(draft.committed) && draft.guests > 0 && draft.extras.every((extra) => Number.isFinite(extra.amount))
   const result = valid ? simulate(draft, venues, app.venueQuestions, paid) : null
   const chosenOffer = venues.find((venue) => venue.id === venueId)?.offers.find((offer) => offer.id === offerId)
   const blocked = chosenOffer ? blockedOn(app.blockedDates, chosenOffer.date) : null
@@ -221,7 +214,7 @@ function SimulationEditor({
               {venues.map((venue) => venue.offers.length > 0 && (
                 <optgroup key={venue.id} label={venue.name}>
                   {venue.offers.map((offer) => {
-                    const quote = portionQuote(app.venueQuestions, offer.answers, Number(guests) || guestCount)
+                    const quote = portionQuote(app.venueQuestions, offer.answers, Number(guests) || guestCount, offer)
                     const isBlocked = blockedOn(app.blockedDates, offer.date)
                     return (
                       <option key={offer.id} value={`${venue.id}|${offer.id}`}>
@@ -234,42 +227,10 @@ function SimulationEditor({
             </select>
           </label>
         ) : (
-          <>
-            <div className="segment" role="group" aria-label="סוג החוזה">
-              {([['flat', 'מחיר אחיד'], ['tiers', 'חוזה מדרגות'], ['steps', 'מחיר לפי טווח']] as const).map(([id, label]) => (
-                <button key={id} type="button" className={pricing === id ? 'segment-on' : undefined} disabled={!manage} onClick={() => setPricing(id)}>{label}</button>
-              ))}
-            </div>
-            {pricing === 'tiers' && <p className="hint">כשמגיעים למדרגה, כל האורחים עוברים למחיר שלה. למשל 500 ₪ לראש, ומ־300 אורחים כולם ב־480 ₪.</p>}
-            {pricing === 'steps' && <p className="hint">כל אורח משלם לפי הטווח שהוא נופל בו. למשל 265 הראשונים ב־300 ₪, ומהאורח ה־266 ב־485 ₪.</p>}
-            <label className="field">
-              <span>{pricing === 'flat' ? 'מחיר לראש (₪)' : 'מחיר בסיס לראש (₪)'}</span>
-              <input value={perHead} inputMode="decimal" disabled={!manage} onChange={(event) => setPerHead(event.target.value)} placeholder="למשל 450" />
-            </label>
-            {pricing !== 'flat' && tiers.map((tier) => (
-              <div key={tier.key} className="sim-tier">
-                <label className="field">
-                  <span>{pricing === 'tiers' ? 'מכמה אורחים' : 'מהאורח מספר'}</span>
-                  <input value={tier.from} inputMode="numeric" type="number" min={2} max={5000} disabled={!manage}
-                    onChange={(event) => setTiers((current) => current.map((item) => (item.key === tier.key ? { ...item, from: event.target.value } : item)))} />
-                </label>
-                <label className="field">
-                  <span>מחיר לראש (₪)</span>
-                  <input value={tier.price} inputMode="decimal" disabled={!manage}
-                    onChange={(event) => setTiers((current) => current.map((item) => (item.key === tier.key ? { ...item, price: event.target.value } : item)))} />
-                </label>
-                {manage && (
-                  <button type="button" className="icon-btn" aria-label="הסרת המדרגה" onClick={() => setTiers((current) => current.filter((item) => item.key !== tier.key))}>×</button>
-                )}
-              </div>
-            ))}
-            {manage && pricing !== 'flat' && (
-              <button type="button" className="btn btn-ghost" disabled={tiers.length >= 10}
-                onClick={() => setTiers((current) => [...current, { key: Date.now(), from: String(Math.max(Number(committed) || 0, Number(guests) || 0) + 1), price: '' }])}>
-                + הוספת מדרגה
-              </button>
-            )}
-          </>
+          <label className="field">
+            <span>מחיר לראש (₪)</span>
+            <input value={perHead} inputMode="decimal" disabled={!manage} onChange={(event) => setPerHead(event.target.value)} placeholder="למשל 450" />
+          </label>
         )}
         {blocked && <p className="venue-offer-warning" role="alert">התאריך של ההצעה הזו חסום{blocked.reason ? `: ${blocked.reason}` : ''}</p>}
         <div className="sim-guests">
@@ -382,11 +343,16 @@ function SimulationSummary({ result, extras, guests }: { result: SimulationResul
   return (
     <section className="sim-summary" aria-label="תוצאות הסימולציה">
       {result.venueTotal === null && <p className="hint">להצעה שנבחרה אין עדיין מחיר לראש, אז האולם לא נספר.</p>}
-      {result.venueLines.length > 1 || (result.venueLines.length === 1 && result.venueLines[0].count > 0 && result.venueLines[0].price !== 0) ? (
-        <p className="hint sim-lines">
-          אולם: {result.venueLines.map((line) => `${line.count.toLocaleString('he-IL')} × ${formatShekels(line.price)}`).join(' + ')}
+      {result.venueLines.length > 1 && (
+        <p className="hint">
+          מחיר המנות לפי החוזה: {result.venueLines.map((line) => `${line.count.toLocaleString('he-IL')} × ${formatShekels(line.price)}`).join(' + ')}
         </p>
-      ) : null}
+      )}
+      {result.venueLines.length === 1 && result.venueLines[0].price > 0 && (
+        <p className="hint">
+          מחיר המנות לפי החוזה: {result.venueLines[0].count.toLocaleString('he-IL')} × {formatShekels(result.venueLines[0].price)}
+        </p>
+      )}
       {result.billedGuests > guests && (
         <p className="hint">
           האולם מחייב על {result.billedGuests.toLocaleString('he-IL')} מנות, {(result.billedGuests - guests).toLocaleString('he-IL')} יותר ממי שמגיע.

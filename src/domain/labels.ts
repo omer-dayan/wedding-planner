@@ -48,7 +48,6 @@ const ERROR_TEXT: Record<string, string> = {
   'simulation-offer': 'בחרו הצעה מאולם, או עברו למחיר ידני.',
   'simulation-amount': 'הסכום צריך להיות מספר בשקלים, אפס או יותר.',
   'simulation-guests': 'מספר האורחים צריך להיות בין 1 ל-5000.',
-  'simulation-tier': 'כל מדרגה צריכה מספר אורחים שונה, 2 ומעלה.',
   'simulation-extra': 'לכל תוספת צריך שם קצר.',
   'expense-amount': 'יש להזין סכום בשקלים, גדול מאפס.',
   'expense-category': 'הקטגוריה אינה תקינה.',

@@ -3,7 +3,7 @@ import { normalizeSimulation, paidExtras, parseStoredSimulation, simulate, type 
 import type { Venue } from './venues.ts'
 import type { VenueQuestion } from './venueQuestions.ts'
 
-const base: SimulationDraft = { name: 'תרחיש א', source: 'manual', venueId: '', offerId: '', perHead: 40000, pricing: 'flat', tiers: [], guests: 300, committed: 0, expectedGift: 0, extras: [] }
+const base: SimulationDraft = { name: 'תרחיש א', source: 'manual', venueId: '', offerId: '', perHead: 40000, guests: 300, committed: 0, expectedGift: 0, extras: [] }
 
 describe('simulations', () => {
   it('adds the venue and the extras, and divides the total by the guests rounded up', () => {
@@ -64,20 +64,26 @@ describe('simulations', () => {
     expect(more.billedGuests).toBe(330)
   })
 
-  it('re-prices every guest once a tier is reached', () => {
-    const sim = { ...base, perHead: 50000, pricing: 'tiers' as const, tiers: [{ from: 300, price: 48000 }], committed: 265 }
-    expect(simulate({ ...sim, guests: 265 }, [], []).venueTotal).toBe(265 * 50000)
-    expect(simulate({ ...sim, guests: 299 }, [], []).venueTotal).toBe(299 * 50000)
-    expect(simulate({ ...sim, guests: 300 }, [], []).venueTotal).toBe(300 * 48000)
-    expect(simulate({ ...sim, guests: 250 }, [], []).venueTotal).toBe(265 * 50000)
+  it('prices an offer with a tiered contract: reaching a tier re-prices every guest', () => {
+    const questions = [{ id: 'q_price', label: 'מחיר לראש', type: 'number', pricePart: 'base' }] as VenueQuestion[]
+    const offer = { id: 'o1', date: '', month: 0, weekday: '', answers: { q_price: '500' }, pricing: 'tiers', tiers: [{ from: 300, price: 480 }] }
+    const venue = { id: 'v1', name: 'האחוזה', offers: [offer] } as unknown as Venue
+    const sim = { ...base, source: 'offer' as const, venueId: 'v1', offerId: 'o1', committed: 265 }
+    expect(simulate({ ...sim, guests: 299 }, [venue], questions).venueTotal).toBe(299 * 50000)
+    expect(simulate({ ...sim, guests: 300 }, [venue], questions).venueTotal).toBe(300 * 48000)
+    expect(simulate({ ...sim, guests: 250 }, [venue], questions).venueTotal).toBe(265 * 50000)
   })
 
-  it('prices each guest by the band it falls in', () => {
-    const sim = { ...base, perHead: 30000, pricing: 'steps' as const, tiers: [{ from: 266, price: 48500 }], committed: 265 }
-    const result = simulate({ ...sim, guests: 300 }, [], [])
+  it('prices an offer with bands: each guest pays the price of its band, and the hall tax once', () => {
+    const questions = [
+      { id: 'q_price', label: 'מחיר לראש', type: 'number', pricePart: 'base' },
+      { id: 'q_tax', label: 'מס אולם', type: 'number', pricePart: 'split' },
+    ] as VenueQuestion[]
+    const offer = { id: 'o1', date: '', month: 0, weekday: '', answers: { q_price: '300', q_tax: '10000' }, pricing: 'steps', tiers: [{ from: 266, price: 485 }] }
+    const venue = { id: 'v1', name: 'האחוזה', offers: [offer] } as unknown as Venue
+    const result = simulate({ ...base, source: 'offer', venueId: 'v1', offerId: 'o1', committed: 265, guests: 300 }, [venue], questions)
     expect(result.venueLines).toEqual([{ count: 265, price: 30000 }, { count: 35, price: 48500 }])
-    expect(result.venueTotal).toBe(265 * 30000 + 35 * 48500)
-    expect(simulate({ ...sim, guests: 200 }, [], []).venueTotal).toBe(265 * 30000)
+    expect(result.venueTotal).toBe((265 * 300 + 35 * 485 + 10000) * 100)
   })
 
   it('drops empty extra rows and rejects a nameless simulation', () => {

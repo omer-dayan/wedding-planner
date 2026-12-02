@@ -1,6 +1,7 @@
 import { ValidationError } from './errors.ts'
 import { isCoupleOrOwner, type RoleAssignment } from './roles.ts'
 import { formatDateHe, isRealDate } from './blockedDates.ts'
+import { cleanTiers, isPricingModel, type PriceTier, type PricingModel } from './pricing.ts'
 import { sanitizeAnswers } from './venueQuestions.ts'
 
 export const VENUE_STATUSES = [
@@ -47,6 +48,9 @@ export interface VenueOffer {
   month: number
   weekday: WeekdayId | ''
   answers: Record<string, string>
+  /** How the per-person price changes with the guest count; tier prices are shekels. */
+  pricing: PricingModel
+  tiers: PriceTier[]
 }
 
 export interface VenueDraft {
@@ -232,7 +236,7 @@ function readCoordinate(value: number | null, limit: number): number | null {
 }
 
 export function createVenueOffer(): VenueOffer {
-  return { id: `o_${crypto.randomUUID()}`, date: '', month: 0, weekday: '', answers: {} }
+  return { id: `o_${crypto.randomUUID()}`, date: '', month: 0, weekday: '', answers: {}, pricing: 'flat', tiers: [] }
 }
 
 export function offerTitle(offer: Pick<VenueOffer, 'month' | 'weekday'> & { date?: string }): string {
@@ -263,10 +267,11 @@ function normalizeOffers(value: unknown, fallbackAnswers: Record<string, string>
       weekday = WEEKDAYS[new Date(year, monthNumber - 1, day).getDay()].id
     }
     seen.add(id)
-    offers.push({ id, date, month, weekday, answers: sanitizeAnswers(record.answers) })
+    const pricing = isPricingModel(record.pricing) ? record.pricing : 'flat'
+    offers.push({ id, date, month, weekday, answers: sanitizeAnswers(record.answers), pricing, tiers: pricing === 'flat' ? [] : cleanTiers(record.tiers) })
   }
   if (offers.length === 0 && Object.keys(fallbackAnswers).length > 0) {
-    offers.push({ id: 'o_current', date: '', month: 0, weekday: '', answers: fallbackAnswers })
+    offers.push({ id: 'o_current', date: '', month: 0, weekday: '', answers: fallbackAnswers, pricing: 'flat', tiers: [] })
   }
   return offers
 }

@@ -1,5 +1,6 @@
 import { ValidationError } from './errors.ts'
 import { EXPENSE_CATEGORIES, type Expense } from './expenses.ts'
+import type { PriceLine } from './pricing.ts'
 import { venueCost } from './venuePrice.ts'
 import type { VenueQuestion } from './venueQuestions.ts'
 import { offerTitle, type Venue } from './venues.ts'
@@ -11,39 +12,14 @@ export interface SimulationExtra {
   amount: number
 }
 
-/**
- * How a manual venue price grows with the guest count.
- * - flat: every guest costs perHead.
- * - tiers: reaching a tier's guest count re-prices every guest at that tier's price
- *   (commit to 265 at 500, but at 300 guests all 300 cost 480).
- * - steps: each guest pays the price of the band it falls in
- *   (the first 265 at 300, guest 266 onwards at 485).
- */
-export type PricingModel = 'flat' | 'tiers' | 'steps'
-
-/** From guest number `from` (2 or more), the price per guest is `price` agorot. */
-export interface PriceTier {
-  from: number
-  price: number
-}
-
-/** One priced band of the venue bill: `count` guests at `price` agorot each. */
-export interface PriceLine {
-  count: number
-  price: number
-}
-
 export interface SimulationDraft {
   name: string
   /** 'offer' prices the venue from a saved venue offer; 'manual' uses perHead. */
   source: 'offer' | 'manual'
   venueId: string
   offerId: string
-  /** Manual price per guest, in agorot; with tiers or steps, the price before the first tier. */
+  /** Manual price per guest, in agorot. */
   perHead: number
-  pricing: PricingModel
-  /** Extra price points for tiers or steps, sorted by guest count. */
-  tiers: PriceTier[]
   /** Guests who actually come: they eat, and they bring gifts. */
   guests: number
   /** Guests promised to the venue, billed even if fewer come. 0 means the same as guests. */
@@ -64,7 +40,7 @@ const ID = /^[A-Za-z0-9_-]{1,80}$/
 const MAX_AGOROT = 1_000_000_000
 
 export function emptySimulation(guests = 0): SimulationDraft {
-  return { name: '', source: 'manual', venueId: '', offerId: '', perHead: 0, pricing: 'flat', tiers: [], guests, committed: 0, expectedGift: 0, extras: [] }
+  return { name: '', source: 'manual', venueId: '', offerId: '', perHead: 0, guests, committed: 0, expectedGift: 0, extras: [] }
 }
 
 export function createExtra(label = '', amount = 0): SimulationExtra {
@@ -79,13 +55,6 @@ export function normalizeSimulation(input: SimulationDraft): SimulationDraft {
   if (input.source === 'offer' && (!ID.test(input.venueId) || !ID.test(input.offerId))) errors.push('simulation-offer')
   if (!Number.isInteger(input.perHead) || input.perHead < 0 || input.perHead > MAX_AGOROT) errors.push('simulation-amount')
   if (!Number.isInteger(input.guests) || input.guests < 1 || input.guests > 5000) errors.push('simulation-guests')
-  const pricing: PricingModel = input.pricing === 'tiers' || input.pricing === 'steps' ? input.pricing : 'flat'
-  const tiers = pricing === 'flat' ? [] : input.tiers.slice().sort((a, b) => a.from - b.from)
-  if (tiers.length > 10) errors.push('simulation-tier')
-  for (const [index, tier] of tiers.entries()) {
-    if (!Number.isInteger(tier.from) || tier.from < 2 || tier.from > 5000 || tier.from === tiers[index - 1]?.from) errors.push('simulation-tier')
-    if (!Number.isInteger(tier.price) || tier.price < 0 || tier.price > MAX_AGOROT) errors.push('simulation-amount')
-  }
   if (!Number.isInteger(input.committed) || input.committed < 0 || input.committed > 5000) errors.push('simulation-guests')
   if (!Number.isInteger(input.expectedGift) || input.expectedGift < 0 || input.expectedGift > MAX_AGOROT) errors.push('simulation-amount')
   const extras: SimulationExtra[] = []
@@ -105,8 +74,6 @@ export function normalizeSimulation(input: SimulationDraft): SimulationDraft {
     venueId: offer ? input.venueId : '',
     offerId: offer ? input.offerId : '',
     perHead: offer ? 0 : input.perHead,
-    pricing: offer ? 'flat' : pricing,
-    tiers: offer ? [] : tiers.map((tier) => ({ from: tier.from, price: tier.price })),
     guests: input.guests,
     committed: input.committed,
     expectedGift: input.expectedGift,
@@ -127,13 +94,6 @@ export function parseStoredSimulation(value: unknown): Simulation | null {
       venueId: text(record.venueId),
       offerId: text(record.offerId),
       perHead: number(record.perHead),
-      pricing: record.pricing === 'tiers' || record.pricing === 'steps' ? record.pricing : 'flat',
-      tiers: Array.isArray(record.tiers)
-        ? record.tiers.map((entry) => {
-          const tier = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>
-          return { from: number(tier.from), price: number(tier.price) }
-        })
-        : [],
       guests: number(record.guests),
       committed: typeof record.committed === 'number' ? record.committed : 0,
       expectedGift: typeof record.expectedGift === 'number' ? record.expectedGift : 0,
@@ -167,30 +127,12 @@ export function paidExtras(expenses: readonly Pick<Expense, 'category' | 'amount
   })
 }
 
-/** The manual venue bill for `billed` guests, as priced bands. */
-export function manualVenueLines(sim: Pick<SimulationDraft, 'perHead' | 'pricing' | 'tiers'>, billed: number): PriceLine[] {
-  const tiers = sim.tiers.slice().sort((a, b) => a.from - b.from)
-  if (sim.pricing === 'tiers') {
-    const reached = tiers.filter((tier) => tier.from <= billed).at(-1)
-    return [{ count: billed, price: reached ? reached.price : sim.perHead }]
-  }
-  if (sim.pricing === 'steps') {
-    const bands = [{ from: 1, price: sim.perHead }, ...tiers]
-    return bands.flatMap((band, index) => {
-      const end = Math.min(billed, (bands[index + 1]?.from ?? Number.POSITIVE_INFINITY) - 1)
-      const count = end - band.from + 1
-      return count > 0 ? [{ count, price: band.price }] : []
-    })
-  }
-  return [{ count: billed, price: sim.perHead }]
-}
-
 export interface SimulationResult {
   /** What the venue line is called, e.g. "האחוזה · יום חמישי, 10 ביוני 2027". */
   venueLabel: string
   /** Venue cost in agorot, or null when the chosen offer has no price or no longer exists. */
   venueTotal: number | null
-  /** How a manual venue price adds up, band by band; empty for an offer. */
+  /** How an offer's per-person bill adds up, band by band, in agorot; empty for a manual price. */
   venueLines: PriceLine[]
   /** Guests the venue charges for: the most of those who come, those committed, and the offer's minimum. */
   billedGuests: number
@@ -218,15 +160,15 @@ export function simulate(
   let billedGuests = promised
   let venueLines: PriceLine[] = []
   if (sim.source === 'manual') {
-    venueLines = manualVenueLines(sim, promised)
-    venueTotal = venueLines.reduce((sum, line) => sum + line.count * line.price, 0)
+    venueTotal = sim.perHead * promised
   } else {
     const venue = venues.find((item) => item.id === sim.venueId)
     const offer = venue?.offers.find((item) => item.id === sim.offerId)
     if (venue && offer) {
       venueLabel = `${venue.name} · ${offerTitle(offer)}`
-      const cost = venueCost(questions, offer.answers, promised)
+      const cost = venueCost(questions, offer.answers, promised, offer)
       if (cost) {
+        venueLines = cost.lines.map((line) => ({ count: line.count, price: Math.round(line.price * 100) }))
         billedGuests = cost.billedGuests
         venueTotal = Math.round(cost.total * 100)
       }

@@ -1502,3 +1502,5 @@ input[type='color'] { background: transparent; padding: 4px; }
 .sim-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .sim-guests { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sim-tier { display: grid; grid-template-columns: 1fr 1fr 44px; gap: 8px; align-items: end; }
+.venue-contract { display: grid; gap: 8px; }
+.venue-contract-label { color: var(--muted); font-size: 0.92rem; }
