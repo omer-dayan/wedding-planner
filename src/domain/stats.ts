@@ -8,9 +8,10 @@ export interface StatusCounts {
   childrenSmall: number
   childrenOlder: number
   drinkers: number
-  /** People marked certain to come, and how many guests have any marked. */
-  certain: number
-  certainRecords: number
+  /** People by how likely they are to come, leaving out guests who declined. */
+  likelyYes: number
+  likelyMaybe: number
+  likelyNo: number
   attending: number
   declined: number
   pending: number
@@ -32,8 +33,9 @@ export function emptyCounts(): StatusCounts {
     childrenSmall: 0,
     childrenOlder: 0,
     drinkers: 0,
-    certain: 0,
-    certainRecords: 0,
+    likelyYes: 0,
+    likelyMaybe: 0,
+    likelyNo: 0,
     attending: 0,
     declined: 0,
     pending: 0,
@@ -120,8 +122,11 @@ function addCounts(bucket: StatusCounts, guest: Guest) {
   bucket.childrenOlder += guest.childrenOlder
   if (guest.rsvp !== 'declined') {
     bucket.drinkers += guest.drinkerCount
-    bucket.certain += guest.certainCount
-    if (guest.certainCount > 0) bucket.certainRecords += 1
+    for (const likely of guest.attendance) {
+      if (likely === 'yes') bucket.likelyYes += 1
+      else if (likely === 'no') bucket.likelyNo += 1
+      else bucket.likelyMaybe += 1
+    }
   }
   bucket[guest.rsvp satisfies RsvpStatus] += guest.partySize
   if (guest.partySizeAssumed) bucket.assumedRecords += 1

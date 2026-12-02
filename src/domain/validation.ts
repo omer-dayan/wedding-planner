@@ -1,7 +1,7 @@
 import { ValidationError } from './errors.ts'
 import { isWeddingRole } from './roles.ts'
-import { isCategory, isRsvp, isSide, isSubSide } from './types.ts'
-import type { Guest, GuestDraft } from './types.ts'
+import { fitLikelihoods, isCategory, isLikelihood, isRsvp, isSide, isSubSide } from './types.ts'
+import type { Guest, GuestDraft, Likelihood } from './types.ts'
 
 export function collapseSpaces(value: string): string {
   return value.normalize('NFC').trim().replace(/\s+/g, ' ')
@@ -32,9 +32,6 @@ export function normalizeDraft(input: GuestDraft): GuestDraft {
   if (!Number.isInteger(input.drinkerCount) || input.drinkerCount < 0 || input.drinkerCount > input.partySize) {
     errors.push('drinker-count')
   }
-  if (!Number.isInteger(input.certainCount) || input.certainCount < 0 || input.certainCount > input.partySize) {
-    errors.push('certain-count')
-  }
   const role = isWeddingRole(input.role) ? input.role : null
   if (input.role !== null && !role) errors.push('role')
   const side = input.side
@@ -58,7 +55,7 @@ export function normalizeDraft(input: GuestDraft): GuestDraft {
     childrenSmall: input.childrenSmall,
     childrenOlder: input.childrenOlder,
     drinkerCount: input.drinkerCount,
-    certainCount: input.certainCount,
+    attendance: fitLikelihoods(input.attendance, input.partySize),
     partySizeAssumed: input.partySizeAssumed,
     rsvp: input.rsvp,
     notes,
@@ -75,6 +72,13 @@ function storedChildren(record: Record<string, unknown>): { childrenSmall: numbe
     return { childrenSmall: 0, childrenOlder: wholeCount(record.childCount) }
   }
   return { childrenSmall: wholeCount(record.childrenSmall), childrenOlder: wholeCount(record.childrenOlder) }
+}
+
+/** Guests saved with only a count of certain people become that many 'yes', the rest 'maybe'. */
+function storedAttendance(record: Record<string, unknown>): Likelihood[] {
+  if (Array.isArray(record.attendance)) return record.attendance.map((entry) => (isLikelihood(entry) ? entry : 'maybe'))
+  const certain = typeof record.certainCount === 'number' && Number.isInteger(record.certainCount) ? record.certainCount : 0
+  return Array.from({ length: Math.max(0, certain) }, () => 'yes' as const)
 }
 
 /** A stored count of part of the party, kept between 0 and the party size. */
@@ -103,7 +107,7 @@ export function parseStoredGuest(value: unknown): Guest | null {
       partySize: typeof record.partySize === 'number' ? record.partySize : Number.NaN,
       ...storedChildren(record),
       drinkerCount: storedDrinkers(record.drinkerCount, typeof record.partySize === 'number' ? record.partySize : 0),
-      certainCount: storedDrinkers(record.certainCount, typeof record.partySize === 'number' ? record.partySize : 0),
+      attendance: storedAttendance(record),
       partySizeAssumed: record.partySizeAssumed === true,
       rsvp: (typeof record.rsvp === 'string' ? record.rsvp : '') as GuestDraft['rsvp'],
       notes: typeof record.notes === 'string' ? record.notes : '',

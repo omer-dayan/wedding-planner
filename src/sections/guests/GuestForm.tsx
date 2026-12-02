@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { flattenTree, legacyCategory, pathLabel, type GuestCategory } from '../../domain/guestCategories.ts'
 import { RSVP_LABELS, SIDE_LABELS, SUB_SIDE_LABELS, sideLabel } from '../../domain/labels.ts'
-import { RSVP_STATUSES, SUB_SIDES } from '../../domain/types.ts'
-import type { Guest, GuestDraft, RsvpStatus, SubSide } from '../../domain/types.ts'
+import { fitLikelihoods, LIKELIHOODS, RSVP_STATUSES, SUB_SIDES } from '../../domain/types.ts'
+import type { Guest, GuestDraft, Likelihood, RsvpStatus, SubSide } from '../../domain/types.ts'
 import { normalizeDraft } from '../../domain/validation.ts'
 import { messageFrom } from '../../ui/messageFrom.ts'
 
@@ -37,7 +37,7 @@ export function GuestForm({
   const [childrenSmall, setChildrenSmall] = useState(String(guest?.childrenSmall ?? 0))
   const [childrenOlder, setChildrenOlder] = useState(String(guest?.childrenOlder ?? 0))
   const [drinkerCount, setDrinkerCount] = useState(String(guest?.drinkerCount ?? 0))
-  const [certainCount, setCertainCount] = useState(String(guest?.certainCount ?? 0))
+  const [attendance, setAttendance] = useState<Likelihood[]>(() => fitLikelihoods(guest?.attendance, guest?.partySize ?? 1))
   const [rsvp, setRsvp] = useState<RsvpStatus>(guest?.rsvp ?? 'pending')
   const [notes, setNotes] = useState(guest?.notes ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -64,7 +64,7 @@ export function GuestForm({
         childrenSmall: parsedSmall,
         childrenOlder: parsedOlder,
         drinkerCount: parsedDrinkers,
-        certainCount: Number(certainCount),
+        attendance,
         partySizeAssumed: false,
         rsvp,
         notes,
@@ -141,7 +141,7 @@ export function GuestForm({
             setPartySize(event.target.value)
             const next = Number(event.target.value)
             if (Number.isInteger(next) && Number(drinkerCount) > next) setDrinkerCount(String(Math.max(next, 0)))
-            if (Number.isInteger(next) && Number(certainCount) > next) setCertainCount(String(Math.max(next, 0)))
+            if (Number.isInteger(next) && next >= 1 && next <= 100) setAttendance((current) => fitLikelihoods(current, next))
           }}
           inputMode="numeric"
           min={1}
@@ -149,17 +149,28 @@ export function GuestForm({
           type="number"
         />
       </label>
-      <label className="field">
-        <span>כמה מגיעים בוודאות</span>
-        <input
-          value={certainCount}
-          onChange={(event) => setCertainCount(event.target.value)}
-          inputMode="numeric"
-          min={0}
-          max={Number(partySize) || 1}
-          type="number"
-        />
-      </label>
+      <fieldset className="field likelihoods">
+        <legend>מי באמת יבוא</legend>
+        {attendance.map((likely, index) => (
+          <div key={index} className="likelihood-row">
+            <span>{attendance.length === 1 ? 'האורח' : `אורח ${index + 1}`}</span>
+            <div className="segment" role="radiogroup" aria-label={`סבירות הגעה של אורח ${index + 1}`}>
+              {LIKELIHOODS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={likely === option.id}
+                  className={likely === option.id ? `segment-on likely-${option.id}` : undefined}
+                  onClick={() => setAttendance((current) => current.map((entry, at) => (at === index ? option.id : entry)))}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </fieldset>
       <label className="field">
         <span>שותי אלכוהול</span>
         <input

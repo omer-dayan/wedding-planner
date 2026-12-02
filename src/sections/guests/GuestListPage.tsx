@@ -7,7 +7,7 @@ import { assignedRole, canEditGuest, isCoupleOrOwner, placementForRole } from '.
 import { EMPTY_QUERY, categoryHeadcount, queryGuests } from '../../domain/query.ts'
 import type { GuestQuery } from '../../domain/query.ts'
 import { RSVP_STATUSES } from '../../domain/types.ts'
-import type { Guest, GuestDraft } from '../../domain/types.ts'
+import type { Guest, GuestDraft, Likelihood } from '../../domain/types.ts'
 import { summarizeGuests } from '../../domain/stats.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
@@ -238,7 +238,7 @@ export function GuestListPage() {
                       <th>אנשים</th>
                       <th>ילדים 0-3</th>
                       <th>ילדים 4-10</th>
-                      <th>בוודאות</th>
+                      <th>סבירות</th>
                       <th>שותים</th>
                       <th>סטטוס</th>
                       <th>פעולות</th>
@@ -261,7 +261,7 @@ export function GuestListPage() {
                         </td>
                         <td>{guest.childrenSmall}</td>
                         <td>{guest.childrenOlder}</td>
-                        <td>{guest.certainCount}</td>
+                        <td><LikelihoodTally attendance={guest.attendance} /></td>
                         <td>{guest.drinkerCount}</td>
                         <td><span className={`badge badge-${guest.rsvp}`}>{RSVP_LABELS[guest.rsvp]}</span></td>
                         <td className="row-actions">
@@ -300,7 +300,7 @@ export function GuestListPage() {
                       <span>{guest.partySize} אנשים</span>
                       {guest.childrenSmall > 0 && <span>{guest.childrenSmall} ילדים 0-3</span>}
                       {guest.childrenOlder > 0 && <span>{guest.childrenOlder} ילדים 4-10</span>}
-                      {guest.certainCount > 0 && <span>{guest.certainCount} בוודאות</span>}
+                      <LikelihoodTally attendance={guest.attendance} />
                       <span>{guest.drinkerCount} שותים</span>
                       {guest.partySizeAssumed && <span className="badge badge-assumed">לא צוין</span>}
                     </p>
@@ -388,4 +388,12 @@ export function GuestListPage() {
       </Dialog>
     </section>
   )
+}
+
+/** "2 בטוח · 1 אולי" for a party, naming only the buckets that have people. */
+function LikelihoodTally({ attendance }: { attendance: readonly Likelihood[] }) {
+  const parts = ([['yes', 'בטוח'], ['maybe', 'אולי'], ['no', 'כנראה שלא']] as const)
+    .map(([id, label]) => [attendance.filter((entry) => entry === id).length, label] as const)
+    .filter(([count]) => count > 0)
+  return <span className="likelihood-tally">{parts.map(([count, label]) => `${count} ${label}`).join(' · ')}</span>
 }

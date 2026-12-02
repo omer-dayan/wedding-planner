@@ -9,6 +9,25 @@ export type SubSide = (typeof SUB_SIDES)[number]
 export const CATEGORIES = ['family', 'friends', 'work', 'other'] as const
 export type Category = (typeof CATEGORIES)[number]
 
+/** How likely each person in a party is to come. Everyone starts at 'maybe'. */
+export const LIKELIHOODS = [
+  { id: 'yes', label: 'בטוח בא' },
+  { id: 'maybe', label: 'אולי בא' },
+  { id: 'no', label: 'כנראה שלא בא' },
+] as const
+export type Likelihood = (typeof LIKELIHOODS)[number]['id']
+
+export function isLikelihood(value: unknown): value is Likelihood {
+  return value === 'yes' || value === 'maybe' || value === 'no'
+}
+
+/** One entry per person in the party: keeps what is known, pads with 'maybe', and drops the extra. */
+export function fitLikelihoods(value: unknown, partySize: number): Likelihood[] {
+  const known = Array.isArray(value) ? value.map((entry) => (isLikelihood(entry) ? entry : 'maybe')) : []
+  const size = Number.isInteger(partySize) && partySize > 0 ? Math.min(partySize, 100) : 0
+  return Array.from({ length: size }, (_, index) => known[index] ?? 'maybe')
+}
+
 export const RSVP_STATUSES = ['pending', 'attending', 'declined', 'maybe'] as const
 export type RsvpStatus = (typeof RSVP_STATUSES)[number]
 
@@ -29,8 +48,8 @@ export interface GuestDraft {
   childrenOlder: number
   /** How many of the party drink alcohol. Cannot exceed partySize. */
   drinkerCount: number
-  /** How many of the party are certain to come. Cannot exceed partySize. */
-  certainCount: number
+  /** How likely each person in the party is to come, one entry per person. */
+  attendance: Likelihood[]
   partySizeAssumed: boolean
   rsvp: RsvpStatus
   notes: string

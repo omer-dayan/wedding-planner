@@ -1342,6 +1342,9 @@ h1, h2, .brand-title { letter-spacing: -0.02em; }
 .stat-pending .stat-label::before { background: var(--wait); }
 .stat-maybe .stat-label::before { background: var(--maybe); }
 .stat-certain .stat-label::before, .stat-total .stat-label::before { background: var(--accent); }
+.stat-likelyYes .stat-label::before { background: var(--ok); }
+.stat-likelyMaybe .stat-label::before { background: var(--wait); }
+.stat-likelyNo .stat-label::before { background: var(--no); }
 .stat-value { font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; margin: 2px 0 0; font-variant-numeric: tabular-nums; }
 .stat-hint { font-size: 0.78rem; }
 
@@ -1468,3 +1471,13 @@ input[type='color'] { background: transparent; padding: 4px; }
 .sim-totals .is-total.is-negative { background: var(--no-soft); }
 .sim-totals .is-total dt { color: var(--ink); font-weight: 600; }
 .sim-totals .is-total dd { font-size: 1.4rem; }
+.likelihoods { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.likelihoods legend { color: var(--muted); padding: 0; margin-bottom: 6px; }
+.likelihood-row { display: grid; gap: 6px; }
+.likelihood-row > span { font-size: 0.85rem; color: var(--muted); }
+.likelihood-row .segment { flex-wrap: nowrap; }
+.likelihood-row .segment button { flex: 1; min-width: 0; padding: 0 8px; font-size: 0.9rem; }
+.segment button.likely-yes { background: var(--ok); color: #fff; }
+.segment button.likely-maybe { background: var(--wait); color: #fff; }
+.segment button.likely-no { background: var(--no); color: #fff; }
+.likelihood-tally { white-space: nowrap; }

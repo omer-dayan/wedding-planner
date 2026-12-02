@@ -72,14 +72,12 @@ describe('summarizeGuests', () => {
     expect(slices.map((slice) => slice.color)).toEqual(['var(--accent)', 'var(--gold)'])
   })
 
-  it('counts people marked certain and the guests that marked any, without those who declined', () => {
+  it('counts every person by how likely they are to come, without guests who declined', () => {
     const stats = summarizeGuests([
-      makeGuest({ partySize: 2, certainCount: 1, rsvp: 'attending' }),
-      makeGuest({ partySize: 3, certainCount: 3, rsvp: 'pending' }),
-      makeGuest({ partySize: 1, certainCount: 0, rsvp: 'pending' }),
-      makeGuest({ partySize: 2, certainCount: 2, rsvp: 'declined' }),
+      makeGuest({ partySize: 2, attendance: ['yes', 'maybe'], rsvp: 'attending' }),
+      makeGuest({ partySize: 3, attendance: ['yes', 'no', 'maybe'], rsvp: 'pending' }),
+      makeGuest({ partySize: 2, attendance: ['yes', 'yes'], rsvp: 'declined' }),
     ])
-    expect(stats.overall.certain).toBe(4)
-    expect(stats.overall.certainRecords).toBe(2)
+    expect([stats.overall.likelyYes, stats.overall.likelyMaybe, stats.overall.likelyNo]).toEqual([2, 2, 1])
   })
 })

@@ -15,10 +15,14 @@ describe('parseStoredGuest children', () => {
   })
 })
 
-describe('certain count', () => {
-  it('keeps a stored certain count within the party size', () => {
-    expect(parseStoredGuest({ ...base, certainCount: 1 })?.certainCount).toBe(1)
-    expect(parseStoredGuest({ ...base, certainCount: 5 })?.certainCount).toBe(2)
-    expect(parseStoredGuest(base)?.certainCount).toBe(0)
+describe('attendance', () => {
+  it('gives every person in the party a likelihood, starting at maybe', () => {
+    expect(parseStoredGuest(base)?.attendance).toEqual(['maybe', 'maybe'])
+    expect(parseStoredGuest({ ...base, attendance: ['yes', 'no', 'yes'] })?.attendance).toEqual(['yes', 'no'])
+    expect(parseStoredGuest({ ...base, attendance: ['bogus'] })?.attendance).toEqual(['maybe', 'maybe'])
+  })
+
+  it('turns an old certain count into that many sure guests', () => {
+    expect(parseStoredGuest({ ...base, certainCount: 1 })?.attendance).toEqual(['yes', 'maybe'])
   })
 })
