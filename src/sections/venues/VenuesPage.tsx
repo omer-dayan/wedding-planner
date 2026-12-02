@@ -19,15 +19,14 @@ import {
   type VenueOffer,
   type VenueStatusId,
 } from '../../domain/venues.ts'
-import { formatPortionPrice, formatTotalPrice, portionQuote } from '../../domain/venuePrice.ts'
+import { basePrice, formatMoney } from '../../domain/venuePrice.ts'
 import { distanceKm, formatDistance, type FamilyPlace } from '../../domain/geo.ts'
 import { geocodeInIsrael } from '../../data/geocode.ts'
 import { blockedOn, type BlockedDate } from '../../domain/blockedDates.ts'
 import { BlockedDatesPanel } from './BlockedDatesPanel.tsx'
 import { VenueMap } from './VenueMap.tsx'
 import type { PriceTier } from '../../domain/pricing.ts'
-import { summarizeGuests } from '../../domain/stats.ts'
-import type { VenueQuestion } from '../../domain/venueQuestions.ts'
+import { pricePartOf, type VenueQuestion } from '../../domain/venueQuestions.ts'
 import { compressImageFile } from '../../ui/compressImage.ts'
 import { Fab } from '../../ui/Fab.tsx'
 import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
@@ -44,7 +43,6 @@ export function VenuesPage() {
   const [error, setError] = useState<string | null>(null)
   const [picking, setPicking] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Venue | null>(null)
-  const [guestCount, setGuestCount] = useState(0)
   const [mapView, setMapView] = useState(false)
   const [datesView, setDatesView] = useState(false)
   const [placingId, setPlacingId] = useState<string | null>(null)
@@ -74,17 +72,6 @@ export function VenuesPage() {
     const found = await geocodeInIsrael([venue.city, venue.name].filter(Boolean).join(' '))
     if (found) setFocus({ lat: found.lat, lng: found.lng })
   }, [])
-
-  useEffect(() => {
-    return app.guests.subscribe((next) => {
-      const stats = summarizeGuests(next)
-      const adults = stats.overall.attending + stats.overall.pending + stats.overall.maybe
-      const children = next
-        .filter((guest) => guest.rsvp === 'attending' || guest.rsvp === 'pending' || guest.rsvp === 'maybe')
-        .reduce((sum, guest) => sum + guest.childrenSmall + guest.childrenOlder, 0)
-      setGuestCount(adults + children)
-    })
-  }, [app.guests])
 
   useEffect(() => {
     if (!manage || !venues) return
@@ -247,7 +234,6 @@ export function VenuesPage() {
                   venue={venue}
                   questions={app.venueQuestions}
                   places={app.familyPlaces}
-                  guestCount={guestCount}
                   blockedDates={app.blockedDates}
                   manage={manage}
                   picking={picking === venue.id}
@@ -309,7 +295,6 @@ function VenueCard({
   venue,
   questions,
   places,
-  guestCount,
   blockedDates,
   manage,
   picking,
@@ -323,7 +308,6 @@ function VenueCard({
   venue: Venue
   questions: readonly VenueQuestion[]
   places: readonly FamilyPlace[]
-  guestCount: number
   blockedDates: readonly BlockedDate[]
   manage: boolean
   picking: boolean
@@ -338,11 +322,11 @@ function VenueCard({
   const [offers, setOffers] = useState<VenueOffer[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const quotes = venue.offers
-    .map((offer) => portionQuote(questions, offer.answers, guestCount, offer))
-    .filter((quote) => quote !== null)
+  const prices = venue.offers
+    .map((offer) => basePrice(questions, offer.answers))
+    .filter((price): price is number => price !== null)
   const blockedOffers = venue.offers.filter((offer) => blockedOn(blockedDates, offer.date)).length
-  const best = quotes.slice().sort((left, right) => left.amount - right.amount)[0]
+  const lowest = prices.length > 0 ? Math.min(...prices) : null
 
   function toggle() {
     setOpen((current) => {
@@ -428,7 +412,6 @@ function VenueCard({
           <div className="venue-questions">
             {offers.length === 0 && <p className="hint">עדיין אין הצעות לאולם הזה.</p>}
             {offers.map((offer) => {
-              const quote = portionQuote(questions, offer.answers, guestCount, offer)
               const blocked = blockedOn(blockedDates, offer.date)
               return (
                 <article key={offer.id} className={blocked ? 'venue-offer venue-offer-blocked' : 'venue-offer'}>
@@ -456,12 +439,7 @@ function VenueCard({
                       onChange={(value) => updateOffer(offer.id, { answers: { ...offer.answers, [question.id]: value } })}
                     />
                   ))}
-                  <ContractEditor offer={offer} manage={manage} onChange={(patch) => updateOffer(offer.id, patch)} />
-                  <div className="venue-offer-price">
-                    <strong>{quote?.total != null ? formatTotalPrice(quote.total) : 'אין עדיין מחיר כולל'}</strong>
-                    <span>{quote ? formatPortionPrice(quote.amount) : 'אין מחיר לאדם'}</span>
-                    {quote?.missingGuests && <span>חסרה כמות מוזמנים כדי לחלק את מס האולם</span>}
-                  </div>
+                  <ContractEditor offer={offer} questions={questions} manage={manage} onChange={(patch) => updateOffer(offer.id, patch)} />
                   {manage && offers.length > 1 && (
                     <button type="button" className="btn btn-ghost btn-small" onClick={() => setOffers((current) => current.filter((item) => item.id !== offer.id))}>
                       מחיקת הצעה
@@ -485,7 +463,7 @@ function VenueCard({
           </div>
         ) : (
           <button type="button" className="venue-summary" onClick={toggle}>
-            <strong>{best ? (quotes.length > 1 ? `מ־${formatPortionPrice(best.amount)}` : formatPortionPrice(best.amount)) : 'אין עדיין הצעה'}</strong>
+            <strong>{lowest !== null ? `${prices.length > 1 ? 'מ־' : ''}${formatMoney(lowest)} ₪ לראש` : 'אין עדיין הצעה'}</strong>
             {venue.offers.length > 0 && (
               <span className={blockedOffers > 0 ? 'venue-summary-blocked' : undefined}>
                 {venue.offers.length === 1 ? offerTitle(venue.offers[0]) : `${venue.offers.length} הצעות`}
@@ -557,8 +535,9 @@ function VenueDistances({ venue, places }: { venue: Venue; places: readonly Fami
  * The offer's per-person contract. The offer's price per person is the base; each price point applies
  * either to the guests from its number on, or, once that many guests come, to every guest.
  */
-function ContractEditor({ offer, manage, onChange }: {
+function ContractEditor({ offer, questions, manage, onChange }: {
   offer: VenueOffer
+  questions: readonly VenueQuestion[]
   manage: boolean
   onChange: (patch: Partial<VenueOffer>) => void
 }) {
@@ -566,9 +545,15 @@ function ContractEditor({ offer, manage, onChange }: {
   const setTiers = (next: PriceTier[]) => onChange({ tiers: next, pricing: next.length > 0 ? 'tiers' : 'flat' })
   const setTier = (index: number, patch: Partial<PriceTier>) => setTiers(tiers.map((tier, at) => (at === index ? { ...tier, ...patch } : tier)))
   const number = (value: string) => (value.trim() === '' ? Number.NaN : Number(value))
+  const commitment = questions.find((question) => pricePartOf(question) === 'guests')
   return (
     <div className="venue-contract">
       <span className="venue-contract-label">מדרגות מחיר</span>
+      {commitment ? (
+        <p className="hint">ההתחייבות לאולם נלקחת מהשדה "{commitment.label}": משלמים לפחות על מספר האורחים שבו, גם אם מגיעים פחות.</p>
+      ) : (
+        <p className="hint">כדי להגדיר התחייבות למספר אורחים, הוסיפו בהגדרות שאלת מספר בשם "מינימום אורחים".</p>
+      )}
       {tiers.length === 0 && <p className="hint">בלי מדרגות, כל אורח במחיר לראש שלמעלה.</p>}
       {tiers.length > 0 && (
         <p className="hint">

@@ -72,6 +72,11 @@ export function portionQuote(
   return { amount, total, heads, adjusted, missingGuests }
 }
 
+/** The offer's base price per person, in shekels, before tiers, hall tax and percentages; null when unanswered. */
+export function basePrice(questions: readonly VenueQuestion[], answers: Record<string, string>): number | null {
+  return priceParts(questions, answers)?.base ?? null
+}
+
 export interface VenueCost {
   /** The per-person base bill, band by band, in shekels before add-ons and percentages. */
   lines: PriceLine[]

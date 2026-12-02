@@ -22,8 +22,6 @@ export interface SimulationDraft {
   perHead: number
   /** Guests who actually come: they eat, and they bring gifts. */
   guests: number
-  /** Guests promised to the venue, billed even if fewer come. 0 means the same as guests. */
-  committed: number
   /** What guests are expected to give on average, in agorot. 0 when not filled in. */
   expectedGift: number
   extras: SimulationExtra[]
@@ -40,7 +38,7 @@ const ID = /^[A-Za-z0-9_-]{1,80}$/
 const MAX_AGOROT = 1_000_000_000
 
 export function emptySimulation(guests = 0): SimulationDraft {
-  return { name: '', source: 'manual', venueId: '', offerId: '', perHead: 0, guests, committed: 0, expectedGift: 0, extras: [] }
+  return { name: '', source: 'manual', venueId: '', offerId: '', perHead: 0, guests, expectedGift: 0, extras: [] }
 }
 
 export function createExtra(label = '', amount = 0): SimulationExtra {
@@ -55,7 +53,6 @@ export function normalizeSimulation(input: SimulationDraft): SimulationDraft {
   if (input.source === 'offer' && (!ID.test(input.venueId) || !ID.test(input.offerId))) errors.push('simulation-offer')
   if (!Number.isInteger(input.perHead) || input.perHead < 0 || input.perHead > MAX_AGOROT) errors.push('simulation-amount')
   if (!Number.isInteger(input.guests) || input.guests < 1 || input.guests > 5000) errors.push('simulation-guests')
-  if (!Number.isInteger(input.committed) || input.committed < 0 || input.committed > 5000) errors.push('simulation-guests')
   if (!Number.isInteger(input.expectedGift) || input.expectedGift < 0 || input.expectedGift > MAX_AGOROT) errors.push('simulation-amount')
   const extras: SimulationExtra[] = []
   for (const extra of input.extras) {
@@ -75,7 +72,6 @@ export function normalizeSimulation(input: SimulationDraft): SimulationDraft {
     offerId: offer ? input.offerId : '',
     perHead: offer ? 0 : input.perHead,
     guests: input.guests,
-    committed: input.committed,
     expectedGift: input.expectedGift,
     extras,
   }
@@ -95,7 +91,6 @@ export function parseStoredSimulation(value: unknown): Simulation | null {
       offerId: text(record.offerId),
       perHead: number(record.perHead),
       guests: number(record.guests),
-      committed: typeof record.committed === 'number' ? record.committed : 0,
       expectedGift: typeof record.expectedGift === 'number' ? record.expectedGift : 0,
       extras: Array.isArray(record.extras)
         ? record.extras.map((entry) => {
@@ -134,7 +129,7 @@ export interface SimulationResult {
   venueTotal: number | null
   /** How an offer's per-person bill adds up, band by band, in agorot; empty for a manual price. */
   venueLines: PriceLine[]
-  /** Guests the venue charges for: the most of those who come, those committed, and the offer's minimum. */
+  /** Guests the venue charges for: those who come, or the offer's committed minimum when that is higher. */
   billedGuests: number
   extrasTotal: number
   total: number
@@ -156,7 +151,7 @@ export function simulate(
 ): SimulationResult {
   let venueLabel = 'אולם'
   let venueTotal: number | null = null
-  const promised = Math.max(sim.guests, sim.committed)
+  const promised = sim.guests
   let billedGuests = promised
   let venueLines: PriceLine[] = []
   if (sim.source === 'manual') {
