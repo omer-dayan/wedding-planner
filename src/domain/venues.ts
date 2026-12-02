@@ -267,8 +267,9 @@ function normalizeOffers(value: unknown, fallbackAnswers: Record<string, string>
       weekday = WEEKDAYS[new Date(year, monthNumber - 1, day).getDay()].id
     }
     seen.add(id)
-    const pricing = isPricingModel(record.pricing) ? record.pricing : 'flat'
-    offers.push({ id, date, month, weekday, answers: sanitizeAnswers(record.answers), pricing, tiers: pricing === 'flat' ? [] : cleanTiers(record.tiers) })
+    const stored = isPricingModel(record.pricing) ? record.pricing : 'flat'
+    const tiers = stored === 'flat' ? [] : cleanTiers(record.tiers, stored)
+    offers.push({ id, date, month, weekday, answers: sanitizeAnswers(record.answers), pricing: tiers.length > 0 ? 'tiers' : 'flat', tiers })
   }
   if (offers.length === 0 && Object.keys(fallbackAnswers).length > 0) {
     offers.push({ id: 'o_current', date: '', month: 0, weekday: '', answers: fallbackAnswers, pricing: 'flat', tiers: [] })

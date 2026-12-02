@@ -86,6 +86,21 @@ describe('simulations', () => {
     expect(result.venueTotal).toBe((265 * 300 + 35 * 485 + 10000) * 100)
   })
 
+  it('mixes tiers: guests past the commitment cost less, and reaching 300 re-prices everyone', () => {
+    const questions = [{ id: 'q_price', label: 'מחיר לראש', type: 'number', pricePart: 'base' }] as VenueQuestion[]
+    const offer = {
+      id: 'o1', date: '', month: 0, weekday: '', answers: { q_price: '500' }, pricing: 'tiers',
+      tiers: [{ from: 266, price: 485, scope: 'next' }, { from: 300, price: 480, scope: 'all' }],
+    }
+    const venue = { id: 'v1', name: 'האחוזה', offers: [offer] } as unknown as Venue
+    const sim = { ...base, source: 'offer' as const, venueId: 'v1', offerId: 'o1', committed: 265 }
+    expect(simulate({ ...sim, guests: 250 }, [venue], questions).venueTotal).toBe(265 * 50000)
+    expect(simulate({ ...sim, guests: 280 }, [venue], questions).venueTotal).toBe((265 * 500 + 15 * 485) * 100)
+    expect(simulate({ ...sim, guests: 299 }, [venue], questions).venueTotal).toBe((265 * 500 + 34 * 485) * 100)
+    expect(simulate({ ...sim, guests: 300 }, [venue], questions).venueTotal).toBe(300 * 48000)
+    expect(simulate({ ...sim, guests: 320 }, [venue], questions).venueTotal).toBe(320 * 48000)
+  })
+
   it('drops empty extra rows and rejects a nameless simulation', () => {
     expect(normalizeSimulation({ ...base, extras: [{ id: 'x_a', label: '  ', amount: 0 }] }).extras).toEqual([])
     expect(() => normalizeSimulation({ ...base, name: ' ' })).toThrow(/simulation-name/)

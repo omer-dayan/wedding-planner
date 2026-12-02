@@ -25,7 +25,7 @@ import { geocodeInIsrael } from '../../data/geocode.ts'
 import { blockedOn, type BlockedDate } from '../../domain/blockedDates.ts'
 import { BlockedDatesPanel } from './BlockedDatesPanel.tsx'
 import { VenueMap } from './VenueMap.tsx'
-import { PRICING_MODELS, type PriceTier } from '../../domain/pricing.ts'
+import type { PriceTier } from '../../domain/pricing.ts'
 import { summarizeGuests } from '../../domain/stats.ts'
 import type { VenueQuestion } from '../../domain/venueQuestions.ts'
 import { compressImageFile } from '../../ui/compressImage.ts'
@@ -553,46 +553,56 @@ function VenueDistances({ venue, places }: { venue: Venue; places: readonly Fami
   return <p className="venue-distances">{line}</p>
 }
 
-/** The offer's per-person contract: one flat price, tiers that re-price everyone, or bands priced one by one. */
+/**
+ * The offer's per-person contract. The offer's price per person is the base; each price point applies
+ * either to the guests from its number on, or, once that many guests come, to every guest.
+ */
 function ContractEditor({ offer, manage, onChange }: {
   offer: VenueOffer
   manage: boolean
   onChange: (patch: Partial<VenueOffer>) => void
 }) {
-  const tiers = offer.tiers
-  const setTier = (index: number, patch: Partial<PriceTier>) => onChange({ tiers: tiers.map((tier, at) => (at === index ? { ...tier, ...patch } : tier)) })
+  const tiers = offer.pricing === 'flat' ? [] : offer.tiers
+  const setTiers = (next: PriceTier[]) => onChange({ tiers: next, pricing: next.length > 0 ? 'tiers' : 'flat' })
+  const setTier = (index: number, patch: Partial<PriceTier>) => setTiers(tiers.map((tier, at) => (at === index ? { ...tier, ...patch } : tier)))
   const number = (value: string) => (value.trim() === '' ? Number.NaN : Number(value))
   return (
     <div className="venue-contract">
-      <span className="venue-contract-label">סוג החוזה</span>
-      <div className="segment" role="group" aria-label="סוג החוזה">
-        {PRICING_MODELS.map((model) => (
-          <button key={model.id} type="button" className={offer.pricing === model.id ? 'segment-on' : undefined} disabled={!manage}
-            onClick={() => onChange({ pricing: model.id, tiers: model.id === 'flat' ? [] : tiers })}>
-            {model.label}
-          </button>
-        ))}
-      </div>
-      {offer.pricing === 'tiers' && <p className="hint">המחיר לראש שלמעלה הוא מחיר הבסיס. כשמגיעים למדרגה, כל האורחים עוברים למחיר שלה. למשל 500 ₪, ומ־300 אורחים כולם ב־480 ₪.</p>}
-      {offer.pricing === 'steps' && <p className="hint">המחיר לראש שלמעלה חל על האורחים הראשונים. מכל מדרגה, האורחים הבאים משלמים את המחיר שלה. למשל 265 הראשונים ב־300 ₪, ומהאורח ה־266 ב־485 ₪.</p>}
-      {offer.pricing !== 'flat' && tiers.map((tier, index) => (
-        <div key={index} className="sim-tier">
-          <label className="field">
-            <span>{offer.pricing === 'tiers' ? 'מכמה אורחים' : 'מהאורח מספר'}</span>
-            <input type="number" inputMode="numeric" min={2} max={5000} disabled={!manage} value={Number.isFinite(tier.from) ? tier.from : ''}
-              onChange={(event) => setTier(index, { from: number(event.target.value) })} />
-          </label>
-          <label className="field">
-            <span>מחיר לראש (₪)</span>
-            <input inputMode="decimal" disabled={!manage} value={Number.isFinite(tier.price) ? tier.price : ''}
-              onChange={(event) => setTier(index, { price: number(event.target.value) })} />
-          </label>
-          {manage && <button type="button" className="icon-btn" aria-label="הסרת המדרגה" onClick={() => onChange({ tiers: tiers.filter((_, at) => at !== index) })}>×</button>}
+      <span className="venue-contract-label">מדרגות מחיר</span>
+      {tiers.length === 0 && <p className="hint">בלי מדרגות, כל אורח במחיר לראש שלמעלה.</p>}
+      {tiers.length > 0 && (
+        <p className="hint">
+          המחיר לראש שלמעלה חל עד המדרגה הראשונה. למשל התחייבות ל־265 ב־500 ₪: מהאורח ה־266 ב־485 ₪ לאורחים הנוספים, ומ־300 אורחים 480 ₪ לכל האורחים.
+        </p>
+      )}
+      {tiers.map((tier, index) => (
+        <div key={index} className="venue-tier">
+          <div className="sim-tier">
+            <label className="field">
+              <span>מאורח מספר</span>
+              <input type="number" inputMode="numeric" min={2} max={5000} disabled={!manage} value={Number.isFinite(tier.from) ? tier.from : ''}
+                onChange={(event) => setTier(index, { from: number(event.target.value) })} />
+            </label>
+            <label className="field">
+              <span>מחיר לראש (₪)</span>
+              <input inputMode="decimal" disabled={!manage} value={Number.isFinite(tier.price) ? tier.price : ''}
+                onChange={(event) => setTier(index, { price: number(event.target.value) })} />
+            </label>
+            {manage && <button type="button" className="icon-btn" aria-label="הסרת המדרגה" onClick={() => setTiers(tiers.filter((_, at) => at !== index))}>×</button>}
+          </div>
+          <div className="segment" role="radiogroup" aria-label="על מי חל המחיר">
+            <button type="button" role="radio" aria-checked={tier.scope === 'next'} className={tier.scope === 'next' ? 'segment-on' : undefined} disabled={!manage} onClick={() => setTier(index, { scope: 'next' })}>
+              לאורחים הנוספים
+            </button>
+            <button type="button" role="radio" aria-checked={tier.scope === 'all'} className={tier.scope === 'all' ? 'segment-on' : undefined} disabled={!manage} onClick={() => setTier(index, { scope: 'all' })}>
+              לכל האורחים
+            </button>
+          </div>
         </div>
       ))}
-      {manage && offer.pricing !== 'flat' && (
+      {manage && (
         <button type="button" className="btn btn-ghost btn-small" disabled={tiers.length >= 10}
-          onClick={() => onChange({ tiers: [...tiers, { from: Number.NaN, price: Number.NaN }] })}>
+          onClick={() => setTiers([...tiers, { from: Number.NaN, price: Number.NaN, scope: 'next' }])}>
           + הוספת מדרגה
         </button>
       )}
