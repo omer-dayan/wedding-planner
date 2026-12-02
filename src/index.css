@@ -1500,3 +1500,4 @@ input[type='color'] { background: transparent; padding: 4px; }
 .supplier-rejected { opacity: 0.65; }
 .status-liked { background: var(--gold-soft); color: var(--gold); }
 .sim-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.sim-guests { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

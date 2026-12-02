@@ -135,6 +135,7 @@ function SimulationEditor({
   const [offerKey, setOfferKey] = useState(start.venueId ? `${start.venueId}|${start.offerId}` : '')
   const [perHead, setPerHead] = useState(toShekels(start.perHead))
   const [guests, setGuests] = useState(String(start.guests))
+  const [committed, setCommitted] = useState(start.committed ? String(start.committed) : '')
   const [expectedGift, setExpectedGift] = useState(toShekels(start.expectedGift))
   const [extras, setExtras] = useState<Array<{ id: string; label: string; amount: string }>>(
     start.extras.map((extra) => ({ id: extra.id, label: extra.label, amount: toShekels(extra.amount) })),
@@ -160,10 +161,11 @@ function SimulationEditor({
     offerId,
     perHead: toAgorot(perHead),
     guests: Math.round(Number(guests)),
+    committed: committed.trim() === '' ? 0 : Math.round(Number(committed)),
     expectedGift: toAgorot(expectedGift),
     extras: extras.map((extra) => ({ id: extra.id, label: extra.label, amount: toAgorot(extra.amount) })),
   }
-  const valid = Number.isFinite(draft.perHead) && Number.isFinite(draft.expectedGift) && draft.guests > 0 && draft.extras.every((extra) => Number.isFinite(extra.amount))
+  const valid = Number.isFinite(draft.perHead) && Number.isFinite(draft.expectedGift) && Number.isFinite(draft.committed) && draft.guests > 0 && draft.extras.every((extra) => Number.isFinite(extra.amount))
   const result = valid ? simulate(draft, venues, app.venueQuestions, paid) : null
   const chosenOffer = venues.find((venue) => venue.id === venueId)?.offers.find((offer) => offer.id === offerId)
   const blocked = chosenOffer ? blockedOn(app.blockedDates, chosenOffer.date) : null
@@ -231,13 +233,20 @@ function SimulationEditor({
           </label>
         )}
         {blocked && <p className="venue-offer-warning" role="alert">התאריך של ההצעה הזו חסום{blocked.reason ? `: ${blocked.reason}` : ''}</p>}
-        <label className="field">
-          <span>כמות אורחים</span>
-          <input value={guests} inputMode="numeric" type="number" min={1} max={5000} disabled={!manage} onChange={(event) => setGuests(event.target.value)} />
-        </label>
+        <div className="sim-guests">
+          <label className="field">
+            <span>מתחייבים לאולם</span>
+            <input value={committed} inputMode="numeric" type="number" min={0} max={5000} disabled={!manage} placeholder={guests || '0'} onChange={(event) => setCommitted(event.target.value)} />
+          </label>
+          <label className="field">
+            <span>מגיעים בפועל</span>
+            <input value={guests} inputMode="numeric" type="number" min={1} max={5000} disabled={!manage} onChange={(event) => setGuests(event.target.value)} />
+          </label>
+        </div>
+        <p className="hint">משלמים לאולם על מי שהתחייבנו אליו גם אם מגיעים פחות, ועל כל מי שמגיע אם מגיעים יותר. מתנות מגיעות רק ממי שבא בפועל.</p>
         {manage && guestCount > 0 && Number(guests) !== guestCount && (
           <button type="button" className="text-button" onClick={() => setGuests(String(guestCount))}>
-            לפי רשימת המוזמנים: {guestCount.toLocaleString('he-IL')}
+            מגיעים לפי רשימת המוזמנים: {guestCount.toLocaleString('he-IL')}
           </button>
         )}
       </section>
@@ -335,7 +344,9 @@ function SimulationSummary({ result, extras, guests }: { result: SimulationResul
     <section className="sim-summary" aria-label="תוצאות הסימולציה">
       {result.venueTotal === null && <p className="hint">להצעה שנבחרה אין עדיין מחיר לראש, אז האולם לא נספר.</p>}
       {result.billedGuests > guests && (
-        <p className="hint">האולם מחייב לפי מינימום של {result.billedGuests.toLocaleString('he-IL')} אורחים.</p>
+        <p className="hint">
+          האולם מחייב על {result.billedGuests.toLocaleString('he-IL')} מנות, {(result.billedGuests - guests).toLocaleString('he-IL')} יותר ממי שמגיע.
+        </p>
       )}
 
       {result.total > 0 && (

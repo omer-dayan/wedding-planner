@@ -3,7 +3,7 @@ import { normalizeSimulation, paidExtras, parseStoredSimulation, simulate, type 
 import type { Venue } from './venues.ts'
 import type { VenueQuestion } from './venueQuestions.ts'
 
-const base: SimulationDraft = { name: 'תרחיש א', source: 'manual', venueId: '', offerId: '', perHead: 40000, guests: 300, expectedGift: 0, extras: [] }
+const base: SimulationDraft = { name: 'תרחיש א', source: 'manual', venueId: '', offerId: '', perHead: 40000, guests: 300, committed: 0, expectedGift: 0, extras: [] }
 
 describe('simulations', () => {
   it('adds the venue and the extras, and divides the total by the guests rounded up', () => {
@@ -52,6 +52,16 @@ describe('simulations', () => {
     ])
     expect(paid.map((extra) => [extra.label, extra.amount])).toEqual([['צילום (שולם)', 500_000], ['לבוש (שולם)', 100_000]])
     expect(simulate(base, [], [], paid).extrasTotal).toBe(600_000)
+  })
+
+  it('bills the committed count when fewer come, but counts gifts only from those who come', () => {
+    const committed = simulate({ ...base, committed: 300, guests: 270, expectedGift: 50000 }, [], [])
+    expect(committed.billedGuests).toBe(300)
+    expect(committed.venueTotal).toBe(40000 * 300)
+    expect(committed.gifts).toBe(50000 * 270)
+    expect(committed.perGuestToCover).toBe(Math.ceil((40000 * 300) / 270 / 100))
+    const more = simulate({ ...base, committed: 300, guests: 330 }, [], [])
+    expect(more.billedGuests).toBe(330)
   })
 
   it('drops empty extra rows and rejects a nameless simulation', () => {
