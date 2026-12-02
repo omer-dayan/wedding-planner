@@ -4,6 +4,7 @@ import { normalizeGuestCategories, readGuestCategories } from './guestCategories
 import { normalizeWeddingDate } from './members.ts'
 import { readPalette } from './palette.ts'
 import { normalizeVenueQuestions, readVenueQuestions } from './venueQuestions.ts'
+import { normalizeSupplierTypes, readSupplierTypes } from './suppliers.ts'
 
 /** Wedding-wide settings the couple edits. `read` accepts anything stored; `normalize` validates a new value. */
 export const SETTINGS = {
@@ -13,6 +14,7 @@ export const SETTINGS = {
   familyPlaces: { read: readFamilyPlaces, normalize: normalizeFamilyPlaces },
   blockedDates: { read: readBlockedDates, normalize: normalizeBlockedDates },
   palette: { read: readPalette, normalize: readPalette },
+  supplierTypes: { read: readSupplierTypes, normalize: normalizeSupplierTypes },
 }
 
 export type SettingKey = keyof typeof SETTINGS
@@ -41,5 +43,6 @@ export function settingSetters(save: SaveSetting | null) {
     onSetFamilyPlaces: setter('familyPlaces'),
     onSetBlockedDates: setter('blockedDates'),
     onSetPalette: setter('palette'),
+    onSetSupplierTypes: setter('supplierTypes'),
   }
 }

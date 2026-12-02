@@ -1,0 +1,328 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import { useAppServices } from '../../app/useAppServices.ts'
+import { formatShekels } from '../../domain/expenses.ts'
+import { isCoupleOrOwner } from '../../domain/roles.ts'
+import {
+  compareSuppliers,
+  createSupplierType,
+  normalizeSupplier,
+  SUPPLIER_STATUSES,
+  supplierStatusLabel,
+  type Supplier,
+  type SupplierDraft,
+  type SupplierStatusId,
+  type SupplierType,
+} from '../../domain/suppliers.ts'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { Fab } from '../../ui/Fab.tsx'
+import { messageFrom } from '../../ui/messageFrom.ts'
+import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
+import { useAction } from '../../ui/useAction.ts'
+
+const TAB_KEY = 'wedding-planner.supplierTab'
+
+export function SuppliersPage() {
+  const app = useAppServices()
+  const manage = isCoupleOrOwner(app.wedding, app.user?.email ?? null)
+  const types = app.supplierTypes
+  const [suppliers, setSuppliers] = useState<Supplier[] | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [tab, setTab] = useState(() => {
+    try {
+      return localStorage.getItem(TAB_KEY) ?? ''
+    } catch {
+      return ''
+    }
+  })
+  const [editing, setEditing] = useState<Supplier | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<Supplier | null>(null)
+  const [picking, setPicking] = useState<string | null>(null)
+  const [typeDialog, setTypeDialog] = useState<SupplierType | 'new' | null>(null)
+  const { busy, error, setError, run } = useAction()
+
+  useEffect(() => app.suppliers.subscribe(
+    (next) => {
+      setSuppliers(next)
+      setLoadError(null)
+    },
+    (failure) => setLoadError(messageFrom(failure)),
+  ), [app.suppliers])
+
+  const active = types.find((type) => type.id === tab) ?? types[0] ?? null
+  const visible = useMemo(
+    () => (suppliers ?? []).filter((supplier) => supplier.typeId === active?.id).sort(compareSuppliers),
+    [suppliers, active],
+  )
+  const countFor = (typeId: string) => (suppliers ?? []).filter((supplier) => supplier.typeId === typeId).length
+
+  function choose(id: string) {
+    setTab(id)
+    try {
+      localStorage.setItem(TAB_KEY, id)
+    } catch {
+      // Remembering the tab is only a convenience.
+    }
+  }
+
+  async function saveType(label: string) {
+    if (!app.onSetSupplierTypes) return
+    const save = app.onSetSupplierTypes
+    return run(async () => {
+      if (typeDialog === 'new') {
+        const created = createSupplierType(label)
+        await save([...types, created])
+        choose(created.id)
+      } else if (typeDialog) {
+        await save(types.map((type) => (type.id === typeDialog.id ? { ...type, label } : type)))
+      }
+      setTypeDialog(null)
+    })
+  }
+
+  async function removeType(type: SupplierType) {
+    if (!app.onSetSupplierTypes) return
+    if (countFor(type.id) > 0) {
+      setError(`יש ספקים בסוג ${type.label}. מחקו או העבירו אותם קודם.`)
+      return
+    }
+    const save = app.onSetSupplierTypes
+    await run(() => save(types.filter((item) => item.id !== type.id)))
+  }
+
+  async function changeStatus(supplier: Supplier, status: SupplierStatusId) {
+    setPicking(null)
+    if (status === supplier.status) return
+    await run(() => app.suppliers.update(supplier.id, { ...supplier, status }))
+  }
+
+  async function saveSupplier(draft: SupplierDraft) {
+    const ok = await run(async () => {
+      if (editing && editing !== 'new') await app.suppliers.update(editing.id, draft)
+      else await app.suppliers.create(draft, app.user?.email ?? '')
+    })
+    if (ok) setEditing(null)
+  }
+
+  return (
+    <section className="page">
+      <header className="page-header">
+        <div>
+          <h1>ספקים</h1>
+          <p>כל הספקים שאנחנו בודקים, לפי סוג ולפי שלב.</p>
+        </div>
+      </header>
+      {loadError && <p className="form-error" role="alert">{loadError}</p>}
+      {error && !editing && !typeDialog && <p className="form-error" role="alert">{error}</p>}
+      {!manage && <p className="hint">צפייה בלבד. הוספה ועריכה שמורות לחתן, לכלה ולבעלים.</p>}
+
+      <div className="supplier-tabs">
+        <div className="chip-row" role="tablist" aria-label="סוגי ספקים">
+          {types.map((type) => (
+            <button key={type.id} type="button" role="tab" aria-selected={type.id === active?.id} className={type.id === active?.id ? 'chip chip-on' : 'chip'} onClick={() => choose(type.id)}>
+              {type.label}<span>{countFor(type.id)}</span>
+            </button>
+          ))}
+          {manage && <button type="button" className="chip chip-add" onClick={() => setTypeDialog('new')}>+ סוג ספק</button>}
+        </div>
+        {manage && active && (
+          <OverflowMenu label={`פעולות על ${active.label}`}>
+            <button type="button" role="menuitem" onClick={() => setTypeDialog(active)}>שינוי שם</button>
+            <button type="button" role="menuitem" className="menu-danger" onClick={() => void removeType(active)}>מחיקת הסוג</button>
+          </OverflowMenu>
+        )}
+      </div>
+
+      {suppliers === null ? (
+        <p className="hint">טוען ספקים…</p>
+      ) : !active ? (
+        <div className="empty">
+          <h2>עדיין אין סוגי ספקים</h2>
+          <p>התחילו בסוג אחד, למשל דיג׳יי או שמלת כלה.</p>
+          {manage && <button type="button" className="btn btn-primary" onClick={() => setTypeDialog('new')}>הוספת סוג ספק</button>}
+        </div>
+      ) : visible.length === 0 ? (
+        <div className="empty">
+          <h2>עדיין אין ספקים ב{active.label}</h2>
+          <p>הוסיפו ספק עם שם ומחיר, והזיזו אותו בין השלבים.</p>
+        </div>
+      ) : (
+        SUPPLIER_STATUSES.slice().sort((a, b) => order(a.id) - order(b.id)).map((status) => {
+          const inStatus = visible.filter((supplier) => supplier.status === status.id)
+          if (inStatus.length === 0) return null
+          return (
+            <section key={status.id} className="supplier-group">
+              <h2>{status.label} <span>{inStatus.length}</span></h2>
+              <ul className="supplier-list">
+                {inStatus.map((supplier) => (
+                  <li key={supplier.id} className={`supplier-card supplier-${supplier.status}`}>
+                    <div className="supplier-copy">
+                      <strong className={supplier.status === 'rejected' ? 'is-struck' : undefined}>{supplier.name}</strong>
+                      <span>{supplier.price > 0 ? formatShekels(supplier.price) : 'בלי מחיר'}{supplier.phone ? ` · ${supplier.phone}` : ''}</span>
+                      {supplier.notes && <span className="cell-note">{supplier.notes}</span>}
+                    </div>
+                    <div className="status-wrap">
+                      <button type="button" className={`status-chip status-${supplier.status}`} disabled={!manage} aria-expanded={picking === supplier.id} onClick={() => setPicking((current) => (current === supplier.id ? null : supplier.id))}>
+                        {supplier.status === 'chosen' ? '♥ ' : ''}{supplierStatusLabel(supplier.status)}
+                      </button>
+                      {picking === supplier.id && (
+                        <div className="status-picker" role="listbox">
+                          {SUPPLIER_STATUSES.map((item) => (
+                            <button key={item.id} type="button" role="option" aria-selected={item.id === supplier.status} onClick={() => void changeStatus(supplier, item.id)}>
+                              {item.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {manage && (
+                      <OverflowMenu label={`פעולות עבור ${supplier.name}`}>
+                        <button type="button" role="menuitem" onClick={() => setEditing(supplier)}>עריכה</button>
+                        <button type="button" role="menuitem" className="menu-danger" onClick={() => setDeleting(supplier)}>מחיקה</button>
+                      </OverflowMenu>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        })
+      )}
+
+      {manage && active && <Fab label="הוספת ספק" onClick={() => { setError(null); setEditing('new') }} />}
+
+      <Dialog open={editing !== null} title={editing && editing !== 'new' ? 'עריכת ספק' : `ספק חדש${active ? ` · ${active.label}` : ''}`} onClose={() => setEditing(null)}>
+        {editing && active && (
+          <SupplierForm
+            key={editing === 'new' ? 'new' : editing.id}
+            supplier={editing === 'new' ? null : editing}
+            typeId={editing === 'new' ? active.id : editing.typeId}
+            types={types}
+            busy={busy}
+            error={error}
+            onCancel={() => setEditing(null)}
+            onSubmit={saveSupplier}
+          />
+        )}
+      </Dialog>
+
+      <Dialog open={typeDialog !== null} title={typeDialog === 'new' ? 'סוג ספק חדש' : 'שינוי שם הסוג'} onClose={() => setTypeDialog(null)}>
+        {typeDialog && (
+          <TypeForm
+            key={typeDialog === 'new' ? 'new' : typeDialog.id}
+            initial={typeDialog === 'new' ? '' : typeDialog.label}
+            busy={busy}
+            error={error}
+            onCancel={() => setTypeDialog(null)}
+            onSubmit={saveType}
+          />
+        )}
+      </Dialog>
+
+      <Dialog open={deleting !== null} title="מחיקת ספק" onClose={() => setDeleting(null)}>
+        {deleting && (
+          <div className="stack-form">
+            <p>למחוק את {deleting.name}?</p>
+            <div className="form-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setDeleting(null)}>ביטול</button>
+              <button type="button" className="btn btn-danger" onClick={() => { void run(() => app.suppliers.remove(deleting.id)); setDeleting(null) }}>מחיקה</button>
+            </div>
+          </div>
+        )}
+      </Dialog>
+    </section>
+  )
+}
+
+const ORDER: Record<SupplierStatusId, number> = { chosen: 0, liked: 1, scheduled: 2, want: 3, rejected: 4 }
+const order = (status: SupplierStatusId) => ORDER[status]
+
+function TypeForm({ initial, busy, error, onCancel, onSubmit }: {
+  initial: string
+  busy: boolean
+  error: string | null
+  onCancel: () => void
+  onSubmit: (label: string) => Promise<unknown>
+}) {
+  const [label, setLabel] = useState(initial)
+  return (
+    <form className="stack-form" onSubmit={(event) => { event.preventDefault(); void onSubmit(label) }}>
+      <label className="field">
+        <span>שם הסוג</span>
+        <input value={label} maxLength={40} autoFocus placeholder="למשל דיג׳יי, צלם, שמלת כלה" onChange={(event) => setLabel(event.target.value)} />
+      </label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-actions">
+        <button type="submit" className="btn btn-primary" disabled={busy || !label.trim()}>שמירה</button>
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>ביטול</button>
+      </div>
+    </form>
+  )
+}
+
+function SupplierForm({ supplier, typeId, types, busy, error, onCancel, onSubmit }: {
+  supplier: Supplier | null
+  typeId: string
+  types: readonly SupplierType[]
+  busy: boolean
+  error: string | null
+  onCancel: () => void
+  onSubmit: (draft: SupplierDraft) => Promise<void>
+}) {
+  const [name, setName] = useState(supplier?.name ?? '')
+  const [type, setType] = useState(typeId)
+  const [price, setPrice] = useState(supplier && supplier.price ? String(supplier.price / 100) : '')
+  const [status, setStatus] = useState<SupplierStatusId>(supplier?.status ?? 'want')
+  const [phone, setPhone] = useState(supplier?.phone ?? '')
+  const [notes, setNotes] = useState(supplier?.notes ?? '')
+  const [formError, setFormError] = useState<string | null>(null)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    const amount = price.trim() === '' ? 0 : Math.round(Number(price.replace(/[,₪\s]/g, '')) * 100)
+    try {
+      setFormError(null)
+      await onSubmit(normalizeSupplier({ name, typeId: type, price: amount, status, phone, notes }))
+    } catch (failure) {
+      setFormError(messageFrom(failure))
+    }
+  }
+
+  return (
+    <form className="stack-form" onSubmit={(event) => void submit(event)}>
+      <label className="field">
+        <span>שם הספק</span>
+        <input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
+      </label>
+      <label className="field">
+        <span>מחיר (₪)</span>
+        <input value={price} inputMode="decimal" placeholder="למשל 8000" onChange={(event) => setPrice(event.target.value)} />
+      </label>
+      <label className="field">
+        <span>סוג</span>
+        <select value={type} onChange={(event) => setType(event.target.value)}>
+          {types.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>
+      <label className="field">
+        <span>שלב</span>
+        <select value={status} onChange={(event) => setStatus(event.target.value as SupplierStatusId)}>
+          {SUPPLIER_STATUSES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>
+      <label className="field">
+        <span>טלפון</span>
+        <input value={phone} inputMode="tel" dir="ltr" maxLength={40} onChange={(event) => setPhone(event.target.value)} />
+      </label>
+      <label className="field">
+        <span>הערות</span>
+        <textarea value={notes} rows={3} onChange={(event) => setNotes(event.target.value)} />
+      </label>
+      {(formError || error) && <p className="form-error" role="alert">{formError || error}</p>}
+      <div className="form-actions">
+        <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'שומר…' : 'שמירה'}</button>
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>ביטול</button>
+      </div>
+    </form>
+  )
+}

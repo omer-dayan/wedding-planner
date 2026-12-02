@@ -63,7 +63,7 @@ service cloud.firestore {
     }
 
     function validWedding(data) {
-      return data.keys().hasOnly(['name', 'ownerEmail', 'memberEmails', 'memberRoles', 'weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'ownerEmail', 'memberEmails', 'memberRoles', 'weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'supplierTypes', 'createdAt', 'updatedAt'])
         && data.keys().hasAll(['name', 'ownerEmail', 'memberEmails', 'createdAt', 'updatedAt'])
         && data.name is string
         && data.name.size() > 0
@@ -82,6 +82,7 @@ service cloud.firestore {
         && (!data.keys().hasAny(['guestCategories']) || validGuestCategories(data.guestCategories))
         && (!data.keys().hasAny(['familyPlaces']) || validFamilyPlaces(data.familyPlaces))
         && (!data.keys().hasAny(['blockedDates']) || validBlockedDates(data.blockedDates))
+        && (!data.keys().hasAny(['supplierTypes']) || (data.supplierTypes is list && data.supplierTypes.size() <= 40))
         && (!data.keys().hasAny(['palette']) || validPalette(data.palette));
     }
 
@@ -211,6 +212,19 @@ service cloud.firestore {
         && data.guests is int && data.guests >= 1 && data.guests <= 5000
         && (!data.keys().hasAny(['expectedGift']) || (data.expectedGift is int && data.expectedGift >= 0 && data.expectedGift <= 1000000000))
         && data.extras is list && data.extras.size() <= 40
+        && data.addedByEmail is string && data.addedByEmail.size() < 200
+        && data.createdAt is string
+        && data.updatedAt is string;
+    }
+
+    function validSupplier(data) {
+      return data.keys().hasOnly(['name', 'typeId', 'price', 'status', 'phone', 'notes', 'addedByEmail', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.typeId is string && data.typeId.size() > 0 && data.typeId.size() <= 80
+        && data.price is int && data.price >= 0 && data.price <= 1000000000
+        && data.status in ['want', 'scheduled', 'liked', 'rejected', 'chosen']
+        && data.phone is string && data.phone.size() <= 40
+        && data.notes is string && data.notes.size() <= 2000
         && data.addedByEmail is string && data.addedByEmail.size() < 200
         && data.createdAt is string
         && data.updatedAt is string;
@@ -375,6 +389,12 @@ service cloud.firestore {
           )
           || (
             canModerate(weddingId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['supplierTypes', 'updatedAt'])
+            && request.resource.data.supplierTypes is list
+            && request.resource.data.supplierTypes.size() <= 40
+          )
+          || (
+            canModerate(weddingId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['palette', 'updatedAt'])
             && validPalette(request.resource.data.palette)
           )
@@ -387,7 +407,7 @@ service cloud.firestore {
               )
               || (
                 canModerate(weddingId)
-                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'updatedAt'])
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'supplierTypes', 'updatedAt'])
               )
             )
           )
@@ -430,6 +450,20 @@ service cloud.firestore {
         allow update: if isMember(weddingId)
           && canModerate(weddingId)
           && validSimulation(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.addedByEmail == resource.data.addedByEmail;
+        allow delete: if isMember(weddingId) && canModerate(weddingId);
+      }
+
+      match /suppliers/{supplierId} {
+        allow read: if isMember(weddingId);
+        allow create: if isMember(weddingId)
+          && canModerate(weddingId)
+          && validSupplier(request.resource.data)
+          && request.resource.data.addedByEmail == myEmail().lower();
+        allow update: if isMember(weddingId)
+          && canModerate(weddingId)
+          && validSupplier(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.addedByEmail == resource.data.addedByEmail;
         allow delete: if isMember(weddingId) && canModerate(weddingId);

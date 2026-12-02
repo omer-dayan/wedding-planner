@@ -6,6 +6,7 @@ import { createLocalSongRepository } from '../data/songRepository.ts'
 import { createLocalVenueRepository } from '../data/venueRepository.ts'
 import { createLocalExpenseRepository } from '../data/expenseRepository.ts'
 import { createLocalSimulationRepository } from '../data/simulationRepository.ts'
+import { createLocalSupplierRepository } from '../data/supplierRepository.ts'
 import { browserStorage } from '../data/storage.ts'
 import { venueQuestionsInput, type ActivityActor } from '../domain/activity.ts'
 import { normalizeSetting, readSettings, settingSetters, type SaveSetting, type SettingKey } from '../domain/settings.ts'
@@ -25,6 +26,7 @@ export function LocalApp() {
   const venues = useMemo(() => createLocalVenueRepository(storage, undefined, activity), [storage, activity])
   const expenses = useMemo(() => createLocalExpenseRepository(storage, undefined, activity), [storage, activity])
   const simulations = useMemo(() => createLocalSimulationRepository(storage), [storage])
+  const suppliers = useMemo(() => createLocalSupplierRepository(storage), [storage])
   // The wedding date was stored as a plain string; the other settings are JSON.
   const [settings, setSettings] = useState(() => readSettings((key) => {
     const raw = storage.getItem(settingKey(key))
@@ -50,6 +52,7 @@ export function LocalApp() {
       venues,
       expenses,
       simulations,
+      suppliers,
       activity,
       activityComments,
       user: null,
@@ -64,7 +67,7 @@ export function LocalApp() {
       onSetMemberRole: null,
       onRemoveMember: null,
     }
-  }, [activity, activityComments, guests, songs, venues, expenses, simulations, storage, settings])
+  }, [activity, activityComments, guests, songs, venues, expenses, simulations, suppliers, storage, settings])
 
   return (
     <AppServicesProvider value={value}>
