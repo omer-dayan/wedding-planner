@@ -3,7 +3,7 @@ import { normalizeSimulation, paidExtras, parseStoredSimulation, simulate, type 
 import type { Venue } from './venues.ts'
 import type { VenueQuestion } from './venueQuestions.ts'
 
-const base: SimulationDraft = { name: 'תרחיש א', source: 'manual', venueId: '', offerId: '', perHead: 40000, guests: 300, committed: 0, expectedGift: 0, extras: [] }
+const base: SimulationDraft = { name: 'תרחיש א', source: 'manual', venueId: '', offerId: '', perHead: 40000, pricing: 'flat', tiers: [], guests: 300, committed: 0, expectedGift: 0, extras: [] }
 
 describe('simulations', () => {
   it('adds the venue and the extras, and divides the total by the guests rounded up', () => {
@@ -62,6 +62,22 @@ describe('simulations', () => {
     expect(committed.perGuestToCover).toBe(Math.ceil((40000 * 300) / 270 / 100))
     const more = simulate({ ...base, committed: 300, guests: 330 }, [], [])
     expect(more.billedGuests).toBe(330)
+  })
+
+  it('re-prices every guest once a tier is reached', () => {
+    const sim = { ...base, perHead: 50000, pricing: 'tiers' as const, tiers: [{ from: 300, price: 48000 }], committed: 265 }
+    expect(simulate({ ...sim, guests: 265 }, [], []).venueTotal).toBe(265 * 50000)
+    expect(simulate({ ...sim, guests: 299 }, [], []).venueTotal).toBe(299 * 50000)
+    expect(simulate({ ...sim, guests: 300 }, [], []).venueTotal).toBe(300 * 48000)
+    expect(simulate({ ...sim, guests: 250 }, [], []).venueTotal).toBe(265 * 50000)
+  })
+
+  it('prices each guest by the band it falls in', () => {
+    const sim = { ...base, perHead: 30000, pricing: 'steps' as const, tiers: [{ from: 266, price: 48500 }], committed: 265 }
+    const result = simulate({ ...sim, guests: 300 }, [], [])
+    expect(result.venueLines).toEqual([{ count: 265, price: 30000 }, { count: 35, price: 48500 }])
+    expect(result.venueTotal).toBe(265 * 30000 + 35 * 48500)
+    expect(simulate({ ...sim, guests: 200 }, [], []).venueTotal).toBe(265 * 30000)
   })
 
   it('drops empty extra rows and rejects a nameless simulation', () => {
