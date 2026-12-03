@@ -16,6 +16,7 @@ describe('venues', () => {
       answers: {},
       offers: [],
       imageUrl: '',
+      chosenOfferId: '',
       lat: null,
       lng: null,
     })).toThrow(/venue-name-required/)
@@ -43,6 +44,7 @@ describe('venues', () => {
       answers: {},
       offers: [],
       imageUrl: '',
+      chosenOfferId: '',
       lat: null,
       lng: null,
       addedByEmail: '',
@@ -83,6 +85,7 @@ describe('venues', () => {
       answers: { q_plate: '480' },
       offers: [],
       imageUrl: '',
+      chosenOfferId: '',
       lat: null,
       lng: null,
     })
@@ -94,7 +97,7 @@ describe('venues', () => {
   it('keeps a specific offer date and derives its month and weekday', () => {
     const venue = normalizeVenue({
       name: 'האחוזה', city: '', phone: '', website: '', priceNotes: '', status: 'want', visitDate: '', notes: '',
-      tiktokUrls: [], answers: {}, imageUrl: '', lat: null, lng: null,
+      tiktokUrls: [], answers: {}, imageUrl: '', chosenOfferId: '', lat: null, lng: null,
       offers: [
         { id: 'o_a', date: '2026-09-10', month: 0, weekday: '', answers: {}, pricing: 'flat', tiers: [] },
         { id: 'o_b', date: '2026-02-30', month: 0, weekday: '', answers: {}, pricing: 'flat', tiers: [] },

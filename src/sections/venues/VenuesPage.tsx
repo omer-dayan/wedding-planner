@@ -43,6 +43,7 @@ export function VenuesPage() {
   const [error, setError] = useState<string | null>(null)
   const [picking, setPicking] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Venue | null>(null)
+  const [choosing, setChoosing] = useState<Venue | null>(null)
   const [mapView, setMapView] = useState(false)
   const [datesView, setDatesView] = useState(false)
   const [placingId, setPlacingId] = useState<string | null>(null)
@@ -129,12 +130,18 @@ export function VenuesPage() {
     }
   }
 
-  async function changeStatus(venue: Venue, next: VenueStatusId) {
+  async function changeStatus(venue: Venue, next: VenueStatusId, chosenOfferId = venue.chosenOfferId) {
     setPicking(null)
-    if (next === venue.status) return
+    // Choosing a venue with several offers asks which offer was taken; one offer is taken as is.
+    if (next === 'chosen' && venue.offers.length > 1 && !venue.offers.some((offer) => offer.id === chosenOfferId)) {
+      setChoosing(venue)
+      return
+    }
+    const offerId = next === 'chosen' ? (venue.offers.length === 1 ? venue.offers[0].id : chosenOfferId) : ''
+    if (next === venue.status && offerId === venue.chosenOfferId) return
     setError(null)
     try {
-      await app.venues.update(venue.id, { ...venue, status: next })
+      await app.venues.update(venue.id, { ...venue, status: next, chosenOfferId: offerId })
     } catch (failure) {
       setError(messageFrom(failure))
     }
@@ -238,7 +245,7 @@ export function VenuesPage() {
                   manage={manage}
                   picking={picking === venue.id}
                   onToggleStatus={() => setPicking((current) => current === venue.id ? null : venue.id)}
-                  onStatus={(next) => void changeStatus(venue, next)}
+                  onStatus={(next) => (next === 'chosen' && venue.status === 'chosen' && venue.offers.length > 1 ? (setPicking(null), setChoosing(venue)) : void changeStatus(venue, next))}
                   onEdit={() => setEditing(venue)}
                   onDelete={() => setDeleting(venue)}
                   onPlace={() => void startPlacing(venue)}
@@ -265,6 +272,22 @@ export function VenuesPage() {
         <span>{mapView ? 'רשימה' : 'תצוגת מפה'}</span>
       </button>}
       {manage && !mapView && !datesView && <Fab label="הוספת אולם" onClick={() => setEditing('new')} />}
+      <Dialog open={choosing !== null} title="איזו הצעה בחרנו?" onClose={() => setChoosing(null)}>
+        {choosing && (
+          <div className="stack-form">
+            <p>בחרו את ההצעה של {choosing.name} שסגרתם. התאריך שלה יופיע בספירה לאחור בעמוד הבית.</p>
+            <div className="offer-choices">
+              {choosing.offers.map((offer) => (
+                <button key={offer.id} type="button" className={offer.id === choosing.chosenOfferId ? 'chip chip-on' : 'chip'}
+                  onClick={() => { const venue = choosing; setChoosing(null); void changeStatus({ ...venue, chosenOfferId: '' }, 'chosen', offer.id) }}>
+                  {offerTitle(offer)}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn btn-ghost" onClick={() => setChoosing(null)}>ביטול</button>
+          </div>
+        )}
+      </Dialog>
       <Dialog open={deleting !== null} title="מחיקת אולם" onClose={() => setDeleting(null)}>
         {deleting && (
           <div className="stack-form">
@@ -325,6 +348,7 @@ function VenueCard({
   const prices = venue.offers
     .map((offer) => basePrice(questions, offer.answers))
     .filter((price): price is number => price !== null)
+  const chosenOffer = venue.offers.find((offer) => offer.id === venue.chosenOfferId)
   const blockedOffers = venue.offers.filter((offer) => blockedOn(blockedDates, offer.date)).length
   const lowest = prices.length > 0 ? Math.min(...prices) : null
 
@@ -396,6 +420,7 @@ function VenueCard({
           >
             {venue.status === 'chosen' ? '♥ ' : ''}
             {venueStatusLabel(venue.status)}
+            {venue.status === 'chosen' && chosenOffer ? ` · ${offerTitle(chosenOffer)}` : ''}
             {venue.status === 'scheduled' && venue.visitDate ? ` · ${formatVisit(venue.visitDate)}` : ''}
           </button>
           {picking && (
@@ -713,6 +738,7 @@ function VenueForm({
         tiktokUrls,
         answers: venue?.answers ?? {},
         offers: venue?.offers ?? [],
+        chosenOfferId: venue?.chosenOfferId ?? '',
         imageUrl,
         lat: venue?.lat ?? null,
         lng: venue?.lng ?? null,

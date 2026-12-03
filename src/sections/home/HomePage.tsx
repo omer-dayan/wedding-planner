@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useAppServices } from '../../app/useAppServices.ts'
-import { countdownLabel, describeActivity, groupActivityByDay, relativeTime, type ActivityEvent } from '../../domain/activity.ts'
+import { describeActivity, groupActivityByDay, relativeTime, type ActivityEvent } from '../../domain/activity.ts'
 import { commentsForEvent, type ActivityComment } from '../../domain/activityComments.ts'
 import { summarizeGuests } from '../../domain/stats.ts'
 import type { Guest } from '../../domain/types.ts'
@@ -8,6 +8,9 @@ import { SideSplit } from '../guests/SideSplit.tsx'
 import { sideForRole } from '../../domain/roles.ts'
 import { messageFrom } from '../../ui/messageFrom.ts'
 import { markActivitySeen } from './seen.ts'
+import { countdownParts, weddingMoment } from '../../domain/countdown.ts'
+import { chosenWeddingDate } from '../../domain/venues.ts'
+import { formatDateHe } from '../../domain/blockedDates.ts'
 
 export function HomePage() {
   const app = useAppServices()
@@ -45,7 +48,11 @@ export function HomePage() {
     setDeclined(stats.overall.declined)
   }), [app.guests])
   useEffect(() => app.songs.subscribe((next) => setSongs(next.length)), [app.songs])
-  useEffect(() => app.venues.subscribe((next) => setVenues(next.length)), [app.venues])
+  const [weddingDay, setWeddingDay] = useState('')
+  useEffect(() => app.venues.subscribe((next) => {
+    setVenues(next.length)
+    setWeddingDay(chosenWeddingDate(next))
+  }), [app.venues])
 
   useEffect(() => {
     const newest = events?.[0]?.createdAt
@@ -54,7 +61,7 @@ export function HomePage() {
   }, [app.user?.email, app.wedding?.id, events])
 
   const groups = useMemo(() => groupActivityByDay(events ?? []), [events])
-  const countdown = countdownLabel(app.weddingDate)
+  const countdownDate = weddingDay || app.weddingDate
   const myEmail = (app.user?.email ?? '').trim().toLowerCase()
 
   return (
@@ -65,6 +72,7 @@ export function HomePage() {
           <p>מה השתנה בחתונה, בזמן אמת.</p>
         </div>
       </header>
+      <WeddingCountdown date={countdownDate} />
       <div className="stats home-stats">
         <article className="stat-card"><p className="stat-label">מוזמנים</p><p className="stat-value">{guests}</p></article>
         <article className="stat-card stat-attending"><p className="stat-label">מגיעים</p><p className="stat-value">{confirmed}</p></article>
@@ -72,7 +80,6 @@ export function HomePage() {
         <article className="stat-card stat-declined"><p className="stat-label">לא מגיעים</p><p className="stat-value">{declined}</p></article>
         <article className="stat-card"><p className="stat-label">שירים</p><p className="stat-value">{songs}</p></article>
         <article className="stat-card"><p className="stat-label">אולמות</p><p className="stat-value">{venues}</p></article>
-        {countdown && <article className="stat-card stat-maybe"><p className="stat-label">החתונה</p><p className="stat-value countdown">{countdown}</p></article>}
       </div>
       <SideSplit guests={guestRows} />
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -288,4 +295,40 @@ function iconFor(type: ActivityEvent['type']): string {
   if (type === 'guests_imported') return '↓'
   if (type.endsWith('deleted')) return '×'
   return '+'
+}
+
+/** Months, days, hours, minutes and seconds until 19:30 on the wedding day, ticking every second. */
+function WeddingCountdown({ date }: { date: string }) {
+  const target = weddingMoment(date)
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    if (!target) return
+    const timer = window.setInterval(() => setNow(new Date()), 1000)
+    return () => window.clearInterval(timer)
+  }, [target?.getTime()])
+  if (!target) return null
+  const parts = countdownParts(target, now)
+  const units = [
+    ['months', 'חודשים'],
+    ['days', 'ימים'],
+    ['hours', 'שעות'],
+    ['minutes', 'דקות'],
+    ['seconds', 'שניות'],
+  ] as const
+  return (
+    <section className="wedding-countdown" aria-label="ספירה לאחור לחתונה">
+      <p className="wedding-countdown-title">{parts.past ? 'מזל טוב! החתונה כבר הייתה' : 'עד החתונה'}</p>
+      {!parts.past && (
+        <ol className="wedding-countdown-units" role="timer" aria-live="off">
+          {units.map(([key, label]) => (
+            <li key={key}>
+              <strong>{String(parts[key]).padStart(2, '0')}</strong>
+              <span>{label}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="wedding-countdown-date">{formatDateHe(date)} · 19:30</p>
+    </section>
+  )
 }

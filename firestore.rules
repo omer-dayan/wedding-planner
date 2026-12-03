@@ -262,7 +262,7 @@ service cloud.firestore {
     function validVenue(data) {
       return data.keys().hasOnly([
           'name', 'city', 'phone', 'website', 'priceNotes', 'status', 'visitDate', 'notes',
-          'tiktokUrls', 'answers', 'offers', 'imageUrl', 'lat', 'lng', 'addedByEmail', 'createdAt', 'updatedAt'
+          'tiktokUrls', 'answers', 'offers', 'chosenOfferId', 'imageUrl', 'lat', 'lng', 'addedByEmail', 'createdAt', 'updatedAt'
         ])
         && data.name is string
         && data.name.size() > 0

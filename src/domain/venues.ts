@@ -65,6 +65,8 @@ export interface VenueDraft {
   tiktokUrls: string[]
   answers: Record<string, string>
   offers: VenueOffer[]
+  /** The offer the couple took, once the venue is chosen. Empty otherwise. */
+  chosenOfferId: string
   imageUrl: string
   lat: number | null
   lng: number | null
@@ -221,6 +223,7 @@ export function normalizeVenue(input: VenueDraft): VenueDraft {
     tiktokUrls,
     answers: offers[0]?.answers ?? sanitizeAnswers(input.answers),
     offers,
+    chosenOfferId: input.status === 'chosen' && offers.some((offer) => offer.id === input.chosenOfferId) ? input.chosenOfferId : '',
     imageUrl,
     lat,
     lng,
@@ -308,6 +311,7 @@ export function parseStoredVenue(value: unknown): Venue | null {
       tiktokUrls: urls,
       answers: sanitizeAnswers(record.answers),
       offers: Array.isArray(record.offers) ? record.offers as VenueOffer[] : [],
+      chosenOfferId: typeof record.chosenOfferId === 'string' ? record.chosenOfferId : '',
       imageUrl: typeof record.imageUrl === 'string' ? record.imageUrl : '',
       lat: typeof record.lat === 'number' ? record.lat : null,
       lng: typeof record.lng === 'number' ? record.lng : null,
@@ -326,4 +330,16 @@ export function parseStoredVenue(value: unknown): Venue | null {
 
 export function canManageVenues(wedding: RoleAssignment | null, email: string | null): boolean {
   return isCoupleOrOwner(wedding, email)
+}
+
+/** The date of the offer taken at a chosen venue, as YYYY-MM-DD, or '' when no chosen offer has a date. */
+export function chosenWeddingDate(venues: readonly Venue[]): string {
+  const chosen = venues
+    .filter((venue) => venue.status === 'chosen')
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+  for (const venue of chosen) {
+    const offer = venue.offers.find((item) => item.id === venue.chosenOfferId) ?? (venue.offers.length === 1 ? venue.offers[0] : undefined)
+    if (offer?.date) return offer.date
+  }
+  return ''
 }
