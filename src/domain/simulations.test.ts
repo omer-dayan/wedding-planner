@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeSimulation, paidExtras, parseStoredSimulation, simulate, type SimulationDraft } from './simulations.ts'
+import { committedVenue, normalizeSimulation, paidExtras, parseStoredSimulation, simulate, type SimulationDraft } from './simulations.ts'
 import type { Venue } from './venues.ts'
 import type { VenueQuestion } from './venueQuestions.ts'
 
@@ -96,6 +96,20 @@ describe('simulations', () => {
     expect(simulate({ ...sim, guests: 299 }, [venue], questions).venueTotal).toBe((265 * 500 + 34 * 485) * 100)
     expect(simulate({ ...sim, guests: 300 }, [venue], questions).venueTotal).toBe(300 * 48000)
     expect(simulate({ ...sim, guests: 320 }, [venue], questions).venueTotal).toBe(320 * 48000)
+  })
+
+  it('prices the chosen offer at the guest count it commits to', () => {
+    const questions = [
+      { id: 'q_price', label: 'מחיר לראש', type: 'number', pricePart: 'base' },
+      { id: 'q_min', label: 'מינימום אורחים', type: 'number', pricePart: 'guests' },
+    ] as VenueQuestion[]
+    const offers = [
+      { id: 'o1', date: '', month: 0, weekday: '', answers: { q_price: '600', q_min: '200' }, pricing: 'flat', tiers: [] },
+      { id: 'o2', date: '', month: 0, weekday: '', answers: { q_price: '500', q_min: '265' }, pricing: 'flat', tiers: [] },
+    ]
+    const venue = { id: 'v1', name: 'האחוזה', status: 'chosen', chosenOfferId: 'o2', offers, updatedAt: '' } as unknown as Venue
+    expect(committedVenue([venue], questions)).toMatchObject({ venueName: 'האחוזה', guests: 265, amount: 265 * 50000 })
+    expect(committedVenue([{ ...venue, status: 'visited' } as Venue], questions)).toBeNull()
   })
 
   it('drops empty extra rows and rejects a nameless simulation', () => {

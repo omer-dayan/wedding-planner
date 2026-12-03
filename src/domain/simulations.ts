@@ -179,3 +179,30 @@ export function simulate(
   const balance = gifts === null ? null : gifts - total
   return { venueLabel, venueTotal, venueLines, billedGuests, extrasTotal, total, perGuestToCover, gifts, giftsMinusVenue, balance }
 }
+
+export interface CommittedVenue {
+  venueName: string
+  offerLabel: string
+  /** The bill for the committed guest count, in agorot; null when the offer has no price or no minimum. */
+  amount: number | null
+  /** Guests committed to in the offer, or 0 when the offer has no minimum. */
+  guests: number
+}
+
+/** The chosen venue's chosen offer, priced at the guest count it commits to. Null when no venue is chosen. */
+export function committedVenue(venues: readonly Venue[], questions: readonly VenueQuestion[]): CommittedVenue | null {
+  const venue = venues
+    .filter((item) => item.status === 'chosen')
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0]
+  if (!venue) return null
+  const offer = venue.offers.find((item) => item.id === venue.chosenOfferId) ?? (venue.offers.length === 1 ? venue.offers[0] : undefined)
+  if (!offer) return { venueName: venue.name, offerLabel: '', amount: null, guests: 0 }
+  const cost = venueCost(questions, offer.answers, 0, offer)
+  const guests = cost?.billedGuests ?? 0
+  return {
+    venueName: venue.name,
+    offerLabel: offerTitle(offer),
+    amount: cost && guests > 0 ? Math.round(cost.total * 100) : null,
+    guests,
+  }
+}

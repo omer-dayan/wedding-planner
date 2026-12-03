@@ -20,6 +20,8 @@ import { Fab } from '../../ui/Fab.tsx'
 import { messageFrom } from '../../ui/messageFrom.ts'
 import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
 import { SimulationsPanel } from './SimulationsPanel.tsx'
+import { committedVenue } from '../../domain/simulations.ts'
+import type { Venue } from '../../domain/venues.ts'
 
 type BudgetTab = 'simulation' | 'expenses'
 const TAB_KEY = 'wedding-planner.budgetTab'
@@ -61,7 +63,12 @@ export function ExpensesPage() {
   }, [app.expenses])
 
   const ordered = useMemo(() => (expenses ?? []).slice().sort(compareExpenses), [expenses])
-  const total = expenseTotal(ordered)
+  const [venues, setVenues] = useState<Venue[]>([])
+  useEffect(() => app.venues.subscribe(setVenues), [app.venues])
+  const venueLine = useMemo(() => committedVenue(venues, app.venueQuestions), [venues, app.venueQuestions])
+  // Venue payments go towards the venue line, so with a chosen venue they are not added again.
+  const venuePaid = expenseTotal(ordered.filter((expense) => expense.category === 'venue'))
+  const total = venueLine?.amount != null ? venueLine.amount + expenseTotal(ordered) - venuePaid : expenseTotal(ordered)
 
   async function save(draft: ExpenseDraft) {
     setSaving(true)
@@ -118,9 +125,26 @@ export function ExpensesPage() {
           <article className="stat-card" data-testid="expense-total">
             <p className="stat-label">סה״כ</p>
             <p className="stat-value">{formatShekels(total)}</p>
-            <p className="stat-hint">{ordered.length.toLocaleString('he-IL')} הוצאות</p>
+            <p className="stat-hint">{ordered.length.toLocaleString('he-IL')} הוצאות{venueLine?.amount != null ? ' ועלות האולם' : ''}</p>
           </article>
-          {ordered.length === 0 ? (
+          {venueLine && (
+            <article className="expense-card venue-expense" aria-label="עלות האולם">
+              <div className="expense-copy">
+                <h2>אולם: {venueLine.venueName}</h2>
+                <p>{venueLine.offerLabel || 'לא נבחרה הצעה'}{venueLine.guests > 0 ? ` · לפי התחייבות ל־${venueLine.guests.toLocaleString('he-IL')} אורחים` : ''}</p>
+                {venueLine.amount === null && (
+                  <p className="cell-note">
+                    {!venueLine.offerLabel ? 'בחרו בעמוד האולמות איזו הצעה סגרתם.' : venueLine.guests === 0 ? 'בהצעה אין מינימום אורחים, אז אין עדיין סכום התחייבות.' : 'להצעה אין עדיין מחיר לראש.'}
+                  </p>
+                )}
+                {venueLine.amount !== null && venuePaid > 0 && (
+                  <p className="cell-note">שולם {formatShekels(venuePaid)} · נשאר {formatShekels(Math.max(0, venueLine.amount - venuePaid))}</p>
+                )}
+              </div>
+              <strong className="expense-amount">{venueLine.amount !== null ? formatShekels(venueLine.amount) : '—'}</strong>
+            </article>
+          )}
+          {ordered.length === 0 && venueLine ? null : ordered.length === 0 ? (
             <div className="empty">
               <h2>עדיין אין הוצאות</h2>
               <p>הוסיפו את התשלום הראשון, והסכום יתעדכן.</p>
