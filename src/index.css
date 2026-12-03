@@ -1522,3 +1522,19 @@ input[type='color'] { background: transparent; padding: 4px; }
 .offer-choices { display: grid; gap: 8px; }
 .offer-choices .chip { justify-content: center; min-height: 48px; }
 .venue-expense { margin-top: 12px; border-inline-start: 4px solid var(--accent); }
+
+/* Tasks */
+.task-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.task-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px;
+  padding: 12px 14px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 18px; box-shadow: var(--shadow);
+}
+.task-open { border: 0; background: transparent; padding: 0; text-align: start; display: grid; gap: 4px; min-width: 0; cursor: pointer; color: inherit; }
+.task-open strong { font-size: 1.05rem; }
+.task-description { color: var(--muted); font-size: 0.88rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.task-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 0.82rem; }
+.task-late { color: var(--no); font-weight: 600; }
+.task-done .task-open strong { text-decoration: line-through; color: var(--muted); }
+.task-status-todo { background: var(--fill); color: var(--ink); }
+.task-status-doing { background: var(--wait-soft); color: var(--wait); }
+.task-status-done { background: var(--ok-soft); color: var(--ok); }
