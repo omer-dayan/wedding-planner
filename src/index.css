@@ -1540,3 +1540,28 @@ input[type='color'] { background: transparent; padding: 4px; }
 .task-status-done { background: var(--ok-soft); color: var(--ok); }
 .venues-embedded { margin-top: 4px; }
 .venues-toolbar { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+
+/* Ideas board */
+.ideas-board { display: grid; gap: 14px; }
+.ideas-board .page-header { margin-bottom: 0; }
+.task-builtin { margin-inline-start: 8px; vertical-align: middle; font-size: 0.75rem; font-weight: 500; }
+.idea-composer { display: grid; gap: 10px; margin-top: 0; }
+.idea-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.idea-actions .btn-primary { margin-inline-start: auto; }
+.idea-upload { position: relative; overflow: hidden; display: inline-flex; align-items: center; cursor: pointer; }
+.idea-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.idea-preview { display: flex; align-items: center; gap: 10px; }
+.idea-preview img { width: 96px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid var(--hairline); }
+.idea-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.idea-card { display: grid; gap: 8px; align-content: start; padding: 10px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 18px; box-shadow: var(--shadow); }
+.idea-image { border: 0; padding: 0; background: transparent; cursor: zoom-in; }
+.idea-image img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; display: block; }
+.idea-text { white-space: pre-wrap; font-size: 0.95rem; }
+.idea-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: var(--muted); font-size: 0.78rem; }
+.idea-foot .text-button { min-height: 32px; font-size: 0.8rem; }
+.idea-full { width: 100%; border-radius: 14px; }
+.sketch-canvas { width: 100%; aspect-ratio: 4 / 3; border-radius: 14px; border: 1px solid var(--line); background: #fff; touch-action: none; cursor: crosshair; }
+.sketch-tools { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.sketch-colors { display: flex; gap: 8px; }
+.sketch-colors button { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+.sketch-colors button.is-on { box-shadow: 0 0 0 3px var(--accent); }

@@ -5,6 +5,8 @@ import { formatDateHe } from '../../domain/blockedDates.ts'
 import { WEDDING_ROLES } from '../../domain/roles.ts'
 import {
   compareTasks,
+  isUnsavedBuiltIn,
+  withBuiltInTasks,
   monthsBeforeLabel,
   normalizeTask,
   TASK_STATUSES,
@@ -20,6 +22,7 @@ import { Fab } from '../../ui/Fab.tsx'
 import { messageFrom } from '../../ui/messageFrom.ts'
 import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
 import { useAction } from '../../ui/useAction.ts'
+import { IdeasBoard } from './IdeasBoard.tsx'
 
 type Filter = TaskStatusId | 'all'
 
@@ -32,6 +35,7 @@ export function TasksPage() {
   const [editing, setEditing] = useState<Task | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Task | null>(null)
   const [picking, setPicking] = useState<string | null>(null)
+  const [openBuiltIn, setOpenBuiltIn] = useState<string | null>(null)
   const { busy, error, run } = useAction()
 
   useEffect(() => app.tasks.subscribe(
@@ -46,10 +50,10 @@ export function TasksPage() {
   const weddingDate = chosenWeddingDate(venues) || app.weddingDate
   const today = new Date().toISOString().slice(0, 10)
   const visible = useMemo(
-    () => (tasks ?? []).filter((task) => filter === 'all' || task.status === filter).sort(compareTasks),
+    () => withBuiltInTasks(tasks ?? []).filter((task) => filter === 'all' || task.status === filter).sort(compareTasks),
     [tasks, filter],
   )
-  const count = (status: Filter) => (tasks ?? []).filter((task) => status === 'all' || task.status === status).length
+  const count = (status: Filter) => withBuiltInTasks(tasks ?? []).filter((task) => status === 'all' || task.status === status).length
   const assignees = useMemo(() => {
     const names = new Set<string>(WEDDING_ROLES.map((role) => role.label))
     for (const email of app.wedding?.memberEmails ?? []) names.add(email)
@@ -57,17 +61,42 @@ export function TasksPage() {
     return [...names]
   }, [app.wedding, tasks])
 
+  /** A built-in task shown before anyone saved it is created on its first change. */
+  function persist(task: Task, draft: TaskDraft) {
+    return isUnsavedBuiltIn(task) ? app.tasks.create({ ...draft, builtIn: task.builtIn }, app.user?.email ?? '') : app.tasks.update(task.id, { ...draft, builtIn: task.builtIn })
+  }
+
   async function changeStatus(task: Task, status: TaskStatusId) {
     setPicking(null)
-    if (status !== task.status) await run(() => app.tasks.update(task.id, { ...task, status }))
+    if (status !== task.status) await run(() => persist(task, { ...task, status }))
   }
 
   async function save(draft: TaskDraft) {
     const ok = await run(async () => {
-      if (editing && editing !== 'new') await app.tasks.update(editing.id, draft)
+      if (editing && editing !== 'new') await persist(editing, draft)
       else await app.tasks.create(draft, app.user?.email ?? '')
     })
     if (ok) setEditing(null)
+  }
+
+  const builtInTask = openBuiltIn ? withBuiltInTasks(tasks ?? []).find((task) => task.builtIn === openBuiltIn) : undefined
+  if (builtInTask) {
+    return (
+      <section className="page">
+        <IdeasBoard
+          task={builtInTask}
+          weddingDate={weddingDate}
+          onBack={() => setOpenBuiltIn(null)}
+          onEdit={() => setEditing(builtInTask)}
+          onStatus={(status) => void changeStatus(builtInTask, status)}
+        />
+        <Dialog open={editing !== null} title="עריכת משימה" onClose={() => setEditing(null)}>
+          {editing && editing !== 'new' && (
+            <TaskForm key={editing.id} task={editing} weddingDate={weddingDate} assignees={assignees} busy={busy} error={error} onCancel={() => setEditing(null)} onSubmit={save} />
+          )}
+        </Dialog>
+      </section>
+    )
   }
 
   return (
@@ -104,8 +133,8 @@ export function TasksPage() {
             const late = due !== '' && due < today && task.status !== 'done'
             return (
               <li key={task.id} className={`task-card task-${task.status}`}>
-                <button type="button" className="task-open" onClick={() => setEditing(task)}>
-                  <strong>{task.title}</strong>
+                <button type="button" className="task-open" onClick={() => (task.builtIn ? setOpenBuiltIn(task.builtIn) : setEditing(task))}>
+                  <strong>{task.title}{task.builtIn && <span className="mini-chip task-builtin">רעיונות</span>}</strong>
                   {task.description && <span className="task-description">{task.description}</span>}
                   <span className="task-meta">
                     {task.monthsBefore !== null && (
@@ -132,7 +161,7 @@ export function TasksPage() {
                 </div>
                 <OverflowMenu label={`פעולות עבור ${task.title}`}>
                   <button type="button" role="menuitem" onClick={() => setEditing(task)}>עריכה</button>
-                  <button type="button" role="menuitem" className="menu-danger" onClick={() => setDeleting(task)}>מחיקה</button>
+                  {!task.builtIn && <button type="button" role="menuitem" className="menu-danger" onClick={() => setDeleting(task)}>מחיקה</button>}
                 </OverflowMenu>
               </li>
             )
@@ -195,7 +224,7 @@ function TaskForm({ task, weddingDate, assignees, busy, error, onCancel, onSubmi
     event.preventDefault()
     try {
       setFormError(null)
-      await onSubmit(normalizeTask({ title, description, notes, status, assignee, monthsBefore }))
+      await onSubmit(normalizeTask({ title, description, notes, status, assignee, monthsBefore, builtIn: task?.builtIn ?? '' }))
     } catch (failure) {
       setFormError(messageFrom(failure))
     }
@@ -205,7 +234,7 @@ function TaskForm({ task, weddingDate, assignees, busy, error, onCancel, onSubmi
     <form className="stack-form" onSubmit={(event) => void submit(event)}>
       <label className="field">
         <span>כותרת</span>
-        <input value={title} maxLength={160} placeholder="למשל לבחור דיג׳יי" onChange={(event) => setTitle(event.target.value)} />
+        <input value={title} maxLength={160} placeholder="למשל לבחור דיג׳יי" disabled={!!task?.builtIn} onChange={(event) => setTitle(event.target.value)} />
       </label>
       <label className="field">
         <span>הסבר</span>

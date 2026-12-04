@@ -8,6 +8,18 @@ export const TASK_STATUSES = [
 
 export type TaskStatusId = (typeof TASK_STATUSES)[number]['id']
 
+/** Tasks every wedding has. They show even before anyone touches them, and cannot be deleted. */
+export const BUILT_IN_TASKS = [
+  {
+    builtIn: 'save-the-date',
+    title: 'Save the date',
+    description: 'רעיונות ל־Save the date: סקיצות, תמונות וטקסטים. היכנסו למשימה כדי להוסיף.',
+    monthsBefore: 6,
+  },
+] as const
+
+export type BuiltInTaskId = (typeof BUILT_IN_TASKS)[number]['builtIn']
+
 export interface TaskDraft {
   title: string
   description: string
@@ -17,6 +29,8 @@ export interface TaskDraft {
   assignee: string
   /** When it is due, counted in months before the wedding (0 is the wedding month itself). Null for no due date. */
   monthsBefore: number | null
+  /** Which built-in task this is, or '' for a task the couple added. */
+  builtIn: '' | BuiltInTaskId
 }
 
 export interface Task extends TaskDraft {
@@ -47,7 +61,8 @@ export function normalizeTask(input: TaskDraft): TaskDraft {
   const months = input.monthsBefore
   if (months !== null && (!Number.isInteger(months) || months < 0 || months > 36)) errors.push('task-months')
   if (errors.length > 0) throw new ValidationError(errors)
-  return { title, description, notes, status: input.status, assignee, monthsBefore: months }
+  const builtIn = BUILT_IN_TASKS.some((task) => task.builtIn === input.builtIn) ? input.builtIn : ''
+  return { title, description, notes, status: input.status, assignee, monthsBefore: months, builtIn }
 }
 
 export function parseStoredTask(value: unknown): Task | null {
@@ -63,6 +78,7 @@ export function parseStoredTask(value: unknown): Task | null {
       status: isTaskStatus(record.status) ? record.status : 'todo',
       assignee: text(record.assignee),
       monthsBefore: typeof record.monthsBefore === 'number' ? record.monthsBefore : null,
+      builtIn: BUILT_IN_TASKS.some((task) => task.builtIn === record.builtIn) ? record.builtIn as BuiltInTaskId : '',
     })
     return {
       id: record.id,
@@ -104,4 +120,27 @@ export function compareTasks(left: Task, right: Task): number {
   const leftMonths = left.monthsBefore ?? -1
   const rightMonths = right.monthsBefore ?? -1
   return rightMonths - leftMonths || left.title.localeCompare(right.title, 'he')
+}
+
+/** The stored tasks plus any built-in task nobody has saved yet, which appears as a fresh to-do. */
+export function withBuiltInTasks(tasks: readonly Task[]): Task[] {
+  const missing = BUILT_IN_TASKS.filter((builtIn) => !tasks.some((task) => task.builtIn === builtIn.builtIn)).map((builtIn) => ({
+    id: `builtin-${builtIn.builtIn}`,
+    title: builtIn.title,
+    description: builtIn.description,
+    notes: '',
+    status: 'todo' as const,
+    assignee: '',
+    monthsBefore: builtIn.monthsBefore,
+    builtIn: builtIn.builtIn,
+    addedByEmail: '',
+    createdAt: '',
+    updatedAt: '',
+  }))
+  return [...tasks, ...missing]
+}
+
+/** A built-in task shown before it was ever saved has an id that is not in storage yet. */
+export function isUnsavedBuiltIn(task: Task): boolean {
+  return task.id.startsWith('builtin-')
 }
