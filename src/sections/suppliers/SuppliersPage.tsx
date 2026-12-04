@@ -19,6 +19,10 @@ import { Fab } from '../../ui/Fab.tsx'
 import { messageFrom } from '../../ui/messageFrom.ts'
 import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
 import { useAction } from '../../ui/useAction.ts'
+import { VenuesPage } from '../venues/VenuesPage.tsx'
+
+/** Venues are a built-in supplier type with their own richer page; they cannot be renamed or deleted. */
+export const VENUES_TAB = 'venues'
 
 const TAB_KEY = 'wedding-planner.supplierTab'
 
@@ -40,6 +44,8 @@ export function SuppliersPage() {
   const [picking, setPicking] = useState<string | null>(null)
   const [typeDialog, setTypeDialog] = useState<SupplierType | 'new' | null>(null)
   const { busy, error, setError, run } = useAction()
+  const [venueCount, setVenueCount] = useState(0)
+  useEffect(() => app.venues.subscribe((next) => setVenueCount(next.length)), [app.venues])
 
   useEffect(() => app.suppliers.subscribe(
     (next) => {
@@ -49,7 +55,8 @@ export function SuppliersPage() {
     (failure) => setLoadError(messageFrom(failure)),
   ), [app.suppliers])
 
-  const active = types.find((type) => type.id === tab) ?? types[0] ?? null
+  const showVenues = tab === VENUES_TAB || !types.some((type) => type.id === tab)
+  const active = showVenues ? null : types.find((type) => type.id === tab) ?? null
   const visible = useMemo(
     () => (suppliers ?? []).filter((supplier) => supplier.typeId === active?.id).sort(compareSuppliers),
     [suppliers, active],
@@ -118,6 +125,9 @@ export function SuppliersPage() {
 
       <div className="supplier-tabs">
         <div className="chip-row" role="tablist" aria-label="סוגי ספקים">
+          <button type="button" role="tab" aria-selected={showVenues} className={showVenues ? 'chip chip-on' : 'chip'} onClick={() => choose(VENUES_TAB)}>
+            אולמות<span>{venueCount}</span>
+          </button>
           {types.map((type) => (
             <button key={type.id} type="button" role="tab" aria-selected={type.id === active?.id} className={type.id === active?.id ? 'chip chip-on' : 'chip'} onClick={() => choose(type.id)}>
               {type.label}<span>{countFor(type.id)}</span>
@@ -133,15 +143,11 @@ export function SuppliersPage() {
         )}
       </div>
 
-      {suppliers === null ? (
+      {showVenues ? (
+        <VenuesPage embedded />
+      ) : suppliers === null ? (
         <p className="hint">טוען ספקים…</p>
-      ) : !active ? (
-        <div className="empty">
-          <h2>עדיין אין סוגי ספקים</h2>
-          <p>התחילו בסוג אחד, למשל דיג׳יי או שמלת כלה.</p>
-          {manage && <button type="button" className="btn btn-primary" onClick={() => setTypeDialog('new')}>הוספת סוג ספק</button>}
-        </div>
-      ) : visible.length === 0 ? (
+      ) : !active ? null : visible.length === 0 ? (
         <div className="empty">
           <h2>עדיין אין ספקים ב{active.label}</h2>
           <p>הוסיפו ספק עם שם ומחיר, והזיזו אותו בין השלבים.</p>

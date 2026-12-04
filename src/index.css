@@ -1538,3 +1538,5 @@ input[type='color'] { background: transparent; padding: 4px; }
 .task-status-todo { background: var(--fill); color: var(--ink); }
 .task-status-doing { background: var(--wait-soft); color: var(--wait); }
 .task-status-done { background: var(--ok-soft); color: var(--ok); }
+.venues-embedded { margin-top: 4px; }
+.venues-toolbar { display: flex; justify-content: flex-end; margin-bottom: 4px; }

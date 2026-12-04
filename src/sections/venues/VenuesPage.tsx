@@ -33,7 +33,8 @@ import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
 import { messageFrom } from '../../ui/messageFrom.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
 
-export function VenuesPage() {
+/** The venues list. Inside the suppliers page it drops its own title, since the suppliers tabs name it. */
+export function VenuesPage({ embedded = false }: { embedded?: boolean }) {
   const app = useAppServices()
   const [venues, setVenues] = useState<Venue[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -157,7 +158,7 @@ export function VenuesPage() {
   }
 
   return (
-    <section className={mapView ? 'page page-map' : 'page'}>
+    <section className={`${embedded ? 'venues-embedded' : 'page'}${mapView ? ' page-map' : ''}`}>
       {datesView && (
         <BlockedDatesPanel
           dates={app.blockedDates}
@@ -201,10 +202,12 @@ export function VenuesPage() {
       {mapView && venues === null && <p className="hint">{loadError ?? 'טוען אולמות…'}</p>}
       {!mapView && !datesView && (
         <>
-      <header className="page-header">
-        <div>
-          <h1>אולמות</h1>
-        </div>
+      <header className={embedded ? 'venues-toolbar' : 'page-header'}>
+        {!embedded && (
+          <div>
+            <h1>אולמות</h1>
+          </div>
+        )}
         <button type="button" className="btn btn-ghost" onClick={() => setDatesView(true)}>
           תאריכים חסומים{app.blockedDates.length > 0 ? ` (${app.blockedDates.length})` : ''}
         </button>
