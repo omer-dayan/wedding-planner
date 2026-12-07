@@ -4,6 +4,7 @@ import { useHashSection } from '../app/useHashSection.ts'
 import { sections } from '../sections/registry.tsx'
 import { readLastSeen } from '../sections/home/seen.ts'
 import { applyPalette } from '../domain/palette.ts'
+import { Notifier } from '../app/Notifier.tsx'
 
 const TAB_IDS = ['home', 'guests', 'music', 'suppliers', 'expenses', 'tasks'] as const
 
@@ -91,6 +92,7 @@ export function AppShell() {
           ))}
         </nav>
       </aside>
+      <Notifier />
       <main className="content" id="content">
         <Section />
       </main>
