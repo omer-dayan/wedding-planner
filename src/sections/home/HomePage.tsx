@@ -9,7 +9,7 @@ import { sideForRole } from '../../domain/roles.ts'
 import { messageFrom } from '../../ui/messageFrom.ts'
 import { markActivitySeen } from './seen.ts'
 import { countdownParts, weddingMoment } from '../../domain/countdown.ts'
-import { chosenWeddingDate } from '../../domain/venues.ts'
+import { chosenWeddingDate, type Venue } from '../../domain/venues.ts'
 import { formatDateHe } from '../../domain/blockedDates.ts'
 
 export function HomePage() {
@@ -23,7 +23,7 @@ export function HomePage() {
   const [pending, setPending] = useState(0)
   const [declined, setDeclined] = useState(0)
   const [songs, setSongs] = useState(0)
-  const [venues, setVenues] = useState(0)
+  const [venueList, setVenueList] = useState<Venue[]>([])
   const [error, setError] = useState<string | null>(null)
   const [commentsError, setCommentsError] = useState<string | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -50,9 +50,24 @@ export function HomePage() {
   useEffect(() => app.songs.subscribe((next) => setSongs(next.length)), [app.songs])
   const [weddingDay, setWeddingDay] = useState('')
   useEffect(() => app.venues.subscribe((next) => {
-    setVenues(next.length)
+    setVenueList(next)
     setWeddingDay(chosenWeddingDate(next))
   }), [app.venues])
+  const venueImages = useMemo(() => new Map(venueList.map((venue) => [venue.id, venue.imageUrl])), [venueList])
+
+  // Infinite scroll: when the end of the feed comes into view, load the next page.
+  const sentinel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const element = sentinel.current
+    if (!element || !hasMore) return
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting) || loadingMore) return
+      setLoadingMore(true)
+      void app.activity.loadMore().finally(() => setLoadingMore(false))
+    }, { rootMargin: '400px 0px' })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [app.activity, hasMore, loadingMore, events])
 
   useEffect(() => {
     const newest = events?.[0]?.createdAt
@@ -65,25 +80,24 @@ export function HomePage() {
   const myEmail = (app.user?.email ?? '').trim().toLowerCase()
 
   return (
-    <section className="page">
-      <header className="page-header">
-        <div>
-          <h1>עדכונים</h1>
-          <p>מה השתנה בחתונה, בזמן אמת.</p>
-        </div>
-      </header>
+    <section className="page home-page">
       <WeddingCountdown date={countdownDate} />
-      <div className="stats home-stats">
-        <article className="stat-card"><p className="stat-label">מוזמנים</p><p className="stat-value">{guests}</p></article>
-        <article className="stat-card stat-attending"><p className="stat-label">מגיעים</p><p className="stat-value">{confirmed}</p></article>
-        <article className="stat-card stat-pending"><p className="stat-label">ממתינים</p><p className="stat-value">{pending}</p></article>
-        <article className="stat-card stat-declined"><p className="stat-label">לא מגיעים</p><p className="stat-value">{declined}</p></article>
-        <article className="stat-card"><p className="stat-label">שירים</p><p className="stat-value">{songs}</p></article>
-        <article className="stat-card"><p className="stat-label">אולמות</p><p className="stat-value">{venues}</p></article>
+      <div className="home-overview">
+        <article className="panel home-guests" aria-label="מוזמנים">
+          <h2>מוזמנים</h2>
+          <dl>
+            <div><dt>הוזמנו</dt><dd>{guests}</dd></div>
+            <div className="is-yes"><dt>מגיעים</dt><dd>{confirmed}</dd></div>
+            <div className="is-wait"><dt>ממתינים</dt><dd>{pending}</dd></div>
+            <div className="is-no"><dt>לא מגיעים</dt><dd>{declined}</dd></div>
+          </dl>
+          <p className="home-guests-more">{songs} שירים · {venueList.length} אולמות</p>
+        </article>
+        <SideSplit guests={guestRows} stacked />
       </div>
-      <SideSplit guests={guestRows} />
       {error && <p className="form-error" role="alert">{error}</p>}
       {commentsError && <p className="form-error" role="alert">{commentsError}</p>}
+      <h2 className="home-feed-title">עדכונים</h2>
       {events === null ? (
         <p className="hint">טוען את העדכונים…</p>
       ) : events.length === 0 ? (
@@ -94,51 +108,58 @@ export function HomePage() {
       ) : (
         groups.map((group) => (
           <section key={group.id} className="feed-day">
-            <h2>{group.label}</h2>
+            <h3>{group.label}</h3>
             <ul className="feed-list">
-              {group.events.map((event) => (
-                <li key={event.id} className="feed-post">
-                  <div className="feed-card">
-                    <Avatar name={event.actorName} photoUrl={event.actorPhotoUrl} role={event.actorRole} />
-                    <div className="feed-body">
-                      <p>{describeActivity(event)}</p>
-                      <p className="feed-meta">
-                        <FeedIcon type={event.type} />
-                        <time dateTime={event.createdAt}>{relativeTime(event.createdAt)}</time>
-                      </p>
-                    </div>
-                    {event.details.artworkUrl && (event.type === 'song_added' || event.type === 'song_deleted') && (
-                      <img className="song-art" src={event.details.artworkUrl} alt="" width={60} height={60} />
+              {group.events.map((event) => {
+                const image = postImage(event, venueImages)
+                return (
+                  <li key={event.id} className="feed-post">
+                    <header className="post-head">
+                      <Avatar name={event.actorName} photoUrl={event.actorPhotoUrl} role={event.actorRole} />
+                      <div>
+                        <strong>{displayName(event.actorName)}</strong>
+                        <p className="feed-meta">
+                          <time dateTime={event.createdAt}>{relativeTime(event.createdAt)}</time>
+                          <span aria-hidden="true">·</span>
+                          <FeedIcon type={event.type} />
+                        </p>
+                      </div>
+                    </header>
+                    {image ? (
+                      <>
+                        <p className="post-text">{describeActivity(event)}</p>
+                        <img className="post-image" src={image} alt="" loading="lazy" />
+                      </>
+                    ) : (
+                      <div className={`post-color post-color-${event.entity}`}>
+                        <p>{describeActivity(event)}</p>
+                      </div>
                     )}
-                  </div>
-                  <FeedComments
-                    eventId={event.id}
-                    comments={commentsForEvent(comments, event.id)}
-                    myEmail={myEmail}
-                    onAdd={(text) => app.activityComments.add(event.id, text)}
-                    onRemove={(id) => app.activityComments.remove(id)}
-                  />
-                </li>
-              ))}
+                    <FeedComments
+                      eventId={event.id}
+                      comments={commentsForEvent(comments, event.id)}
+                      myEmail={myEmail}
+                      onAdd={(text) => app.activityComments.add(event.id, text)}
+                      onRemove={(id) => app.activityComments.remove(id)}
+                    />
+                  </li>
+                )
+              })}
             </ul>
           </section>
         ))
       )}
-      {hasMore && (
-        <button
-          type="button"
-          className="btn btn-ghost"
-          disabled={loadingMore}
-          onClick={() => {
-            setLoadingMore(true)
-            void app.activity.loadMore().finally(() => setLoadingMore(false))
-          }}
-        >
-          {loadingMore ? 'טוען…' : 'עוד עדכונים'}
-        </button>
-      )}
+      <div ref={sentinel} className="feed-sentinel" aria-hidden="true" />
+      {loadingMore && <p className="hint feed-loading">טוען עוד עדכונים…</p>}
     </section>
   )
+}
+
+/** The picture that goes with a post: the venue's photo or the song's cover, when there is one. */
+function postImage(event: ActivityEvent, venueImages: ReadonlyMap<string, string>): string {
+  if (event.entity === 'venue') return venueImages.get(event.entityId) ?? ''
+  if (event.type === 'song_added' || event.type === 'song_deleted') return event.details.artworkUrl.replace('100x100', '600x600')
+  return ''
 }
 
 function FeedComments({
@@ -316,19 +337,22 @@ function WeddingCountdown({ date }: { date: string }) {
     ['seconds', 'שניות'],
   ] as const
   return (
-    <section className="wedding-countdown" aria-label="ספירה לאחור לחתונה">
-      <p className="wedding-countdown-title">{parts.past ? 'מזל טוב! החתונה כבר הייתה' : 'עד החתונה'}</p>
-      {!parts.past && (
-        <ol className="wedding-countdown-units" role="timer" aria-live="off">
-          {units.map(([key, label]) => (
-            <li key={key}>
-              <strong>{String(parts[key]).padStart(2, '0')}</strong>
-              <span>{label}</span>
-            </li>
-          ))}
-        </ol>
+    <section className="countdown-bar" aria-label={`ספירה לאחור לחתונה, ${formatDateHe(date)} ב־19:30`}>
+      {parts.past ? (
+        <p className="countdown-bar-past">מזל טוב! החתונה כבר הייתה</p>
+      ) : (
+        <>
+          <span className="countdown-bar-title">עד החתונה</span>
+          <ol className="countdown-bar-units" role="timer" aria-live="off">
+            {units.map(([key, label]) => (
+              <li key={key}>
+                <strong>{String(parts[key]).padStart(2, '0')}</strong>
+                <span>{label}</span>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
-      <p className="wedding-countdown-date">{formatDateHe(date)} · 19:30</p>
     </section>
   )
 }

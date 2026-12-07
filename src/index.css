@@ -1506,19 +1506,6 @@ input[type='color'] { background: transparent; padding: 4px; }
 .venue-tier .segment { flex-wrap: nowrap; }
 .venue-tier .segment button { flex: 1; min-height: 38px; font-size: 0.88rem; }
 
-/* Home countdown */
-.wedding-countdown {
-  display: grid; gap: 10px; justify-items: center; text-align: center;
-  padding: 18px 14px; margin-bottom: 14px; border-radius: var(--radius);
-  background: linear-gradient(135deg, var(--accent), var(--accent-strong)); color: var(--on-accent);
-  box-shadow: var(--shadow-lift);
-}
-.wedding-countdown-title { font-weight: 600; opacity: 0.9; }
-.wedding-countdown-units { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 520px; direction: ltr; }
-.wedding-countdown-units li { display: grid; gap: 2px; padding: 8px 2px; border-radius: 14px; background: color-mix(in srgb, var(--on-accent) 14%, transparent); }
-.wedding-countdown-units strong { font-size: clamp(1.5rem, 7vw, 2.4rem); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1.1; }
-.wedding-countdown-units span { font-size: 0.75rem; opacity: 0.85; }
-.wedding-countdown-date { font-size: 0.85rem; opacity: 0.85; }
 .offer-choices { display: grid; gap: 8px; }
 .offer-choices .chip { justify-content: center; min-height: 48px; }
 .venue-expense { margin-top: 12px; border-inline-start: 4px solid var(--accent); }
@@ -1565,3 +1552,58 @@ input[type='color'] { background: transparent; padding: 4px; }
 .sketch-colors { display: flex; gap: 8px; }
 .sketch-colors button { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
 .sketch-colors button.is-on { box-shadow: 0 0 0 3px var(--accent); }
+
+/* Home: a compact countdown strip, guests and the pie side by side, and a Facebook-style feed. */
+.home-page { padding-top: 0; }
+.countdown-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 0 0 12px; padding: 8px 12px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong)); color: var(--on-accent);
+}
+.countdown-bar-title { font-size: 0.82rem; font-weight: 600; opacity: 0.9; white-space: nowrap; }
+.countdown-bar-units { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; direction: ltr; }
+.countdown-bar-units li { display: grid; justify-items: center; min-width: 34px; }
+.countdown-bar-units strong { font-size: 1.1rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.countdown-bar-units span { font-size: 0.62rem; opacity: 0.85; }
+.countdown-bar-past { font-weight: 600; }
+
+.home-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.home-overview > .panel, .home-overview > .side-panel { margin-top: 0; padding: 12px; }
+.home-guests h2, .side-pie-stacked h2 { font-size: 0.95rem; margin-bottom: 6px; }
+.home-guests dl { margin: 0; display: grid; gap: 2px; }
+.home-guests dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 3px 0; }
+.home-guests dt { color: var(--muted); font-size: 0.85rem; display: flex; align-items: center; gap: 6px; }
+.home-guests dd { margin: 0; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.home-guests .is-yes dt::before, .home-guests .is-wait dt::before, .home-guests .is-no dt::before { content: ''; width: 7px; height: 7px; border-radius: 50%; }
+.home-guests .is-yes dt::before { background: var(--ok); }
+.home-guests .is-wait dt::before { background: var(--wait); }
+.home-guests .is-no dt::before { background: var(--no); }
+.home-guests-more { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--hairline); color: var(--muted); font-size: 0.78rem; }
+.side-pie-stacked .side-pie-layout { flex-direction: column; gap: 8px; }
+.side-pie-stacked .side-pie { width: min(100%, 124px); height: auto; aspect-ratio: 1; }
+.side-pie-stacked .side-pie-legend { width: 100%; gap: 2px; font-size: 0.85rem; }
+
+.home-feed-title { font-size: 1.05rem; margin: 18px 4px 4px; }
+.home-page .feed-day { margin-top: 10px; }
+.home-page .feed-day h3 { font-size: 0.8rem; color: var(--muted); font-weight: 600; margin: 0 4px 6px; }
+.home-page .feed-list { gap: 10px; }
+.post-head { display: flex; gap: 10px; align-items: center; padding: 10px 12px 8px; }
+.post-head strong { font-size: 0.95rem; }
+.post-head .feed-meta { margin-top: 0; font-size: 0.78rem; gap: 6px; }
+.post-head .avatar { width: 38px; height: 38px; }
+.post-head .feed-icon { width: 20px; height: 20px; font-size: 0.7rem; }
+.post-text { padding: 0 12px 8px; font-size: 0.95rem; }
+.post-image { display: block; width: 100%; max-height: 320px; object-fit: cover; background: var(--fill); }
+.post-color {
+  min-height: 150px; display: grid; place-items: center; padding: 22px 18px; text-align: center;
+  color: #fff; font-size: 1.15rem; font-weight: 700; line-height: 1.35;
+}
+.post-color-guest { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #000)); }
+.post-color-rsvp { background: linear-gradient(135deg, var(--ok), color-mix(in srgb, var(--ok) 60%, #000)); }
+.post-color-song { background: linear-gradient(135deg, #6a4c93, #2f2550); }
+.post-color-venue { background: linear-gradient(135deg, var(--gold), color-mix(in srgb, var(--gold) 55%, #000)); }
+.post-color-expense { background: linear-gradient(135deg, #2f6db5, #1c3e66); }
+.post-color-member { background: linear-gradient(135deg, #c2577a, #6e2a42); }
+.home-page .feed-comments { padding: 2px 12px 8px; }
+.feed-sentinel { height: 1px; }
+.feed-loading { text-align: center; margin: 10px 0; }

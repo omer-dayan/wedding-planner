@@ -25,5 +25,6 @@ export interface ActivityRepository extends ActivityLogger {
   loadMore(): Promise<void>
 }
 
-export const ACTIVITY_PAGE_SIZE = 50
+/** Feed events loaded at a time; scrolling to the end loads the next page. */
+export const ACTIVITY_PAGE_SIZE = 12
 export const ACTIVITY_STORAGE_KEY = 'wedding-planner.activity.v1'
