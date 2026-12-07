@@ -22,6 +22,7 @@ import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
 import { SimulationsPanel } from './SimulationsPanel.tsx'
 import { committedVenue } from '../../domain/simulations.ts'
 import type { Venue } from '../../domain/venues.ts'
+import type { Supplier } from '../../domain/suppliers.ts'
 
 type BudgetTab = 'simulation' | 'expenses'
 const TAB_KEY = 'wedding-planner.budgetTab'
@@ -68,7 +69,16 @@ export function ExpensesPage() {
   const venueLine = useMemo(() => committedVenue(venues, app.venueQuestions), [venues, app.venueQuestions])
   // Venue payments go towards the venue line, so with a chosen venue they are not added again.
   const venuePaid = expenseTotal(ordered.filter((expense) => expense.category === 'venue'))
-  const total = venueLine?.amount != null ? venueLine.amount + expenseTotal(ordered) - venuePaid : expenseTotal(ordered)
+  const [suppliers, setSuppliers] = useState<Supplier[]>([])
+  useEffect(() => app.suppliers.subscribe(setSuppliers), [app.suppliers])
+  // Every chosen supplier is a committed cost, shown as a fixed line and added to the total.
+  const chosenSuppliers = useMemo(
+    () => suppliers.filter((supplier) => supplier.status === 'chosen').sort((a, b) => b.price - a.price),
+    [suppliers],
+  )
+  const suppliersTotal = chosenSuppliers.reduce((sum, supplier) => sum + supplier.price, 0)
+  const typeLabel = (typeId: string) => app.supplierTypes.find((type) => type.id === typeId)?.label ?? 'ספק'
+  const total = (venueLine?.amount != null ? venueLine.amount + expenseTotal(ordered) - venuePaid : expenseTotal(ordered)) + suppliersTotal
 
   async function save(draft: ExpenseDraft) {
     setSaving(true)
@@ -125,7 +135,11 @@ export function ExpensesPage() {
           <article className="stat-card" data-testid="expense-total">
             <p className="stat-label">סה״כ</p>
             <p className="stat-value">{formatShekels(total)}</p>
-            <p className="stat-hint">{ordered.length.toLocaleString('he-IL')} הוצאות{venueLine?.amount != null ? ' ועלות האולם' : ''}</p>
+            <p className="stat-hint">
+              {ordered.length.toLocaleString('he-IL')} הוצאות
+              {venueLine?.amount != null ? ', עלות האולם' : ''}
+              {chosenSuppliers.length > 0 ? ` ו־${chosenSuppliers.length.toLocaleString('he-IL')} ספקים שבחרנו` : ''}
+            </p>
           </article>
           {venueLine && (
             <article className="expense-card venue-expense" aria-label="עלות האולם">
@@ -144,7 +158,17 @@ export function ExpensesPage() {
               <strong className="expense-amount">{venueLine.amount !== null ? formatShekels(venueLine.amount) : '—'}</strong>
             </article>
           )}
-          {ordered.length === 0 && venueLine ? null : ordered.length === 0 ? (
+          {chosenSuppliers.map((supplier) => (
+            <article key={supplier.id} className="expense-card venue-expense" aria-label={`ספק שבחרנו: ${supplier.name}`}>
+              <div className="expense-copy">
+                <h2>{typeLabel(supplier.typeId)}: {supplier.name}</h2>
+                <p>ספק שבחרנו · מתעדכן מעמוד הספקים</p>
+                {supplier.price === 0 && <p className="cell-note">לספק עדיין אין מחיר. הוסיפו אותו בעמוד הספקים.</p>}
+              </div>
+              <strong className="expense-amount">{supplier.price > 0 ? formatShekels(supplier.price) : '—'}</strong>
+            </article>
+          ))}
+          {ordered.length === 0 && (venueLine || chosenSuppliers.length > 0) ? null : ordered.length === 0 ? (
             <div className="empty">
               <h2>עדיין אין הוצאות</h2>
               <p>הוסיפו את התשלום הראשון, והסכום יתעדכן.</p>
