@@ -46,7 +46,6 @@ export function SettingsPage() {
           </p>
         </div>
         <WeddingDateField date={app.weddingDate} onSave={app.onSetWeddingDate} />
-      {app.user && <NotificationsPanel />}
         <PaletteEditor palette={app.palette} onSave={app.onSetPalette} />
         <FamilyPlacesEditor places={app.familyPlaces} onSave={app.onSetFamilyPlaces} />
         <VenueQuestionsEditor questions={app.venueQuestions} onSave={app.onSetVenueQuestions} />
@@ -205,7 +204,6 @@ export function SettingsPage() {
         )}
       </div>
       <WeddingDateField date={app.weddingDate} onSave={app.onSetWeddingDate} />
-      {app.user && <NotificationsPanel />}
       {isCoupleOrOwner(wedding, app.user.email) && (
         <>
           <PaletteEditor palette={app.palette} onSave={app.onSetPalette} />
@@ -512,31 +510,5 @@ function WeddingNameForm({
         </button>
       )}
     </form>
-  )
-}
-
-/** Lets this device show a notification for new updates and replies while the app is open in the background. */
-function NotificationsPanel() {
-  const supported = typeof Notification !== 'undefined'
-  const [permission, setPermission] = useState(supported ? Notification.permission : 'denied')
-  return (
-    <section className="panel stack-form">
-      <h2>התראות</h2>
-      <p>
-        התראה קופצת על עדכון חדש בפיד שלכם, ועל תגובה לפוסט שכתבתם או הגבתם עליו. זה עובד כשהאפליקציה פתוחה, גם ברקע,
-        אבל לא כשהיא סגורה לגמרי.
-      </p>
-      {!supported ? (
-        <p className="hint">הדפדפן הזה לא תומך בהתראות. בתוך האפליקציה עדיין תופיע הודעה בראש המסך.</p>
-      ) : permission === 'granted' ? (
-        <p className="hint">ההתראות מופעלות במכשיר הזה.</p>
-      ) : permission === 'denied' ? (
-        <p className="hint">ההתראות חסומות בדפדפן. אפשר להפעיל אותן בהגדרות האתר בדפדפן.</p>
-      ) : (
-        <button type="button" className="btn btn-primary" onClick={() => void Notification.requestPermission().then(setPermission)}>
-          הפעלת התראות במכשיר הזה
-        </button>
-      )}
-    </section>
   )
 }
