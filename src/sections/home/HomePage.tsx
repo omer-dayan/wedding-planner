@@ -5,7 +5,7 @@ import { commentsForEvent, type ActivityComment } from '../../domain/activityCom
 import { summarizeGuests } from '../../domain/stats.ts'
 import type { Guest } from '../../domain/types.ts'
 import { SideSplit } from '../guests/SideSplit.tsx'
-import { sideForRole } from '../../domain/roles.ts'
+import { isCoupleOrOwner, sideForRole } from '../../domain/roles.ts'
 import { messageFrom } from '../../ui/messageFrom.ts'
 import { markActivitySeen } from './seen.ts'
 import { countdownParts, weddingMoment } from '../../domain/countdown.ts'
@@ -34,10 +34,10 @@ export function HomePage() {
     setError(null)
   }, (failure) => setError(messageFrom(failure))), [app.activity])
 
-  useEffect(() => app.activityComments.subscribe((next) => {
+  useEffect(() => (!isCoupleOrOwner(app.wedding, app.user?.email ?? null) ? undefined : app.activityComments.subscribe((next) => {
     setComments(next)
     setCommentsError(null)
-  }, () => setCommentsError('התגובות לא נטענו. החשבון מחובר לחתונה, אבל כללי Firebase עדיין לא מאפשרים תגובות.')), [app.activityComments])
+  }, () => setCommentsError('התגובות לא נטענו. החשבון מחובר לחתונה, אבל כללי Firebase עדיין לא מאפשרים תגובות.'))), [app.activityComments, app.wedding, app.user?.email])
 
   useEffect(() => app.guests.subscribe((next) => {
     const stats = summarizeGuests(next)
@@ -78,10 +78,12 @@ export function HomePage() {
   const groups = useMemo(() => groupActivityByDay(events ?? []), [events])
   const countdownDate = weddingDay || app.weddingDate
   const myEmail = (app.user?.email ?? '').trim().toLowerCase()
+  const couple = isCoupleOrOwner(app.wedding, app.user?.email ?? null)
 
   return (
     <section className="page home-page">
       <WeddingCountdown date={countdownDate} />
+      {couple && (
       <div className="home-overview">
         <article className="panel home-guests" aria-label="מוזמנים">
           <h2>מוזמנים</h2>
@@ -95,6 +97,7 @@ export function HomePage() {
         </article>
         <SideSplit guests={guestRows} stacked />
       </div>
+      )}
       {error && <p className="form-error" role="alert">{error}</p>}
       {commentsError && <p className="form-error" role="alert">{commentsError}</p>}
       <h2 className="home-feed-title">עדכונים</h2>
@@ -103,7 +106,7 @@ export function HomePage() {
       ) : events.length === 0 ? (
         <div className="empty">
           <h2>עדיין אין עדכונים</h2>
-          <p>כשמישהו מוסיף מוזמן, שיר או אולם, זה יופיע כאן.</p>
+          <p>{couple ? 'כשמישהו מוסיף מוזמן, שיר או אולם, זה יופיע כאן.' : 'כאן יופיעו עדכונים על המשימות שאתם משויכים אליהן.'}</p>
         </div>
       ) : (
         groups.map((group) => (
@@ -135,13 +138,13 @@ export function HomePage() {
                         <p>{describeActivity(event)}</p>
                       </div>
                     )}
-                    <FeedComments
+                    {couple && <FeedComments
                       eventId={event.id}
                       comments={commentsForEvent(comments, event.id)}
                       myEmail={myEmail}
                       onAdd={(text) => app.activityComments.add(event.id, text)}
                       onRemove={(id) => app.activityComments.remove(id)}
-                    />
+                    />}
                   </li>
                 )
               })}

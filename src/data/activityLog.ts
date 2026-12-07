@@ -23,6 +23,8 @@ export interface ActivityLogger {
 export interface ActivityRepository extends ActivityLogger {
   subscribe(listener: (page: ActivityPage) => void, onError?: (error: unknown) => void): () => void
   loadMore(): Promise<void>
+  /** How many events this viewer can see that are newer than `since` (an ISO time), across all pages. */
+  countSince(since: string | null): Promise<number>
 }
 
 /** Feed events loaded at a time; scrolling to the end loads the next page. */

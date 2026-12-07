@@ -232,12 +232,13 @@ service cloud.firestore {
     }
 
     function validTask(data) {
-      return data.keys().hasOnly(['title', 'description', 'notes', 'status', 'assignee', 'monthsBefore', 'builtIn', 'addedByEmail', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['title', 'description', 'notes', 'status', 'assignee', 'monthsBefore', 'people', 'builtIn', 'addedByEmail', 'createdAt', 'updatedAt'])
         && data.title is string && data.title.size() > 0 && data.title.size() <= 160
         && data.description is string && data.description.size() <= 2000
         && data.notes is string && data.notes.size() <= 2000
         && data.status in ['todo', 'doing', 'done']
         && data.assignee is string && data.assignee.size() <= 120
+        && (!data.keys().hasAny(['people']) || (data.people is list && data.people.size() <= 20))
         && (!data.keys().hasAny(['builtIn']) || data.builtIn in ['', 'save-the-date'])
         && (data.monthsBefore == null || (data.monthsBefore is int && data.monthsBefore >= 0 && data.monthsBefore <= 36))
         && data.addedByEmail is string && data.addedByEmail.size() < 200
@@ -322,15 +323,16 @@ service cloud.firestore {
 
     function validActivity(data) {
       return data.keys().hasOnly([
-          'type', 'entity', 'entityId', 'entityName', 'actorEmail', 'actorName', 'actorRole', 'actorPhotoUrl', 'createdAt', 'details'
+          'type', 'entity', 'entityId', 'entityName', 'actorEmail', 'actorName', 'actorRole', 'actorPhotoUrl', 'createdAt', 'details', 'audience'
         ])
+        && (!data.keys().hasAny(['audience']) || (data.audience is list && data.audience.size() <= 40))
         && data.type in [
           'guest_added', 'guest_edited', 'guest_deleted', 'rsvp_changed', 'guests_imported',
           'song_added', 'song_deleted', 'venue_added', 'venue_status', 'venue_video',
           'venue_questions', 'venue_answers', 'member_added', 'role_changed',
-          'expense_added', 'expense_deleted'
+          'expense_added', 'expense_deleted', 'task_added', 'task_status', 'idea_added'
         ]
-        && data.entity in ['guest', 'song', 'venue', 'member', 'rsvp', 'expense']
+        && data.entity in ['guest', 'song', 'venue', 'member', 'rsvp', 'expense', 'task']
         && data.entityId is string
         && data.entityId.size() > 0
         && data.entityId.size() < 200
@@ -550,7 +552,9 @@ service cloud.firestore {
       }
 
       match /activity/{eventId} {
-        allow read: if canModerate(weddingId);
+        // The couple read everything; other members read only events that name them, such as their tasks.
+        allow read: if canModerate(weddingId)
+          || (isMember(weddingId) && myEmail().lower() in resource.data.audience);
         allow create: if isMember(weddingId)
           && validActivity(request.resource.data)
           && (request.resource.data.actorEmail == myEmail() || request.resource.data.actorEmail == myEmail().lower());

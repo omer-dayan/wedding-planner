@@ -20,6 +20,7 @@ function event(partial: Partial<ActivityEvent> = {}): ActivityEvent {
     entity: 'guest',
     entityId: 'g1',
     entityName: 'יוסי מפקידון',
+    audience: [],
     actorEmail: 'rina@example.com',
     actorName: 'רינה לוי',
     actorRole: 'groom_mother',
@@ -78,5 +79,14 @@ describe('activity sentences', () => {
     expect(countdownLabel('2026-11-20', now)).toBe('בעוד 3 ימים')
     expect(unreadCount(events, '2026-11-16T12:00:00')).toBe(1)
     expect(unreadCount(events, null)).toBe(2)
+  })
+
+  it('reads who besides the couple may see an event, and sends task events to the people on the task', async () => {
+    const { parseActivityEvent, taskStatusInput } = await import('./activity.ts')
+    expect(parseActivityEvent({ ...event(), audience: ['Yossi@Mail.com', 7] })?.audience).toEqual(['yossi@mail.com'])
+    expect(parseActivityEvent({ ...event(), audience: undefined })?.audience).toEqual([])
+    const input = taskStatusInput({ id: 't1', title: 'לחפש כינור', people: ['Yossi@mail.com', 'yossi@mail.com', 'noa@mail.com'] }, 'בוצע')
+    expect(input.audience).toEqual(['yossi@mail.com', 'noa@mail.com'])
+    expect(describeActivity({ ...event({ actorRole: 'bride', actorName: 'נועה' }), type: 'task_status', entityName: 'לחפש כינור', details: { ...event().details, to: 'בוצע' } })).toContain('את המשימה לחפש כינור כבוצע')
   })
 })

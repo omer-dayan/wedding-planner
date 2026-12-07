@@ -27,10 +27,13 @@ export const ACTIVITY_TYPES = [
   'role_changed',
   'expense_added',
   'expense_deleted',
+  'task_added',
+  'task_status',
+  'idea_added',
 ] as const
 
 export type ActivityType = (typeof ACTIVITY_TYPES)[number]
-export type ActivityEntity = 'guest' | 'song' | 'venue' | 'member' | 'rsvp' | 'expense'
+export type ActivityEntity = 'guest' | 'song' | 'venue' | 'member' | 'rsvp' | 'expense' | 'task'
 
 export interface ActivityDetails {
   from: string
@@ -47,6 +50,11 @@ export interface ActivityInput {
   entityId: string
   entityName: string
   details?: Partial<ActivityDetails>
+  /**
+   * Emails of members besides the couple who should see this event, such as the people on a task.
+   * Without it only the couple and the owner see the event.
+   */
+  audience?: string[]
 }
 
 export interface ActivityActor {
@@ -68,6 +76,7 @@ export interface ActivityEvent {
   actorPhotoUrl: string
   createdAt: string
   details: ActivityDetails
+  audience: string[]
 }
 
 const FEMININE = new Set<WeddingRoleId>(['bride', 'bride_mother', 'bride_sister', 'groom_mother', 'groom_sister'])
@@ -99,7 +108,7 @@ export function emptyDetails(partial: Partial<ActivityDetails> = {}): ActivityDe
   }
 }
 
-const ENTITIES: readonly ActivityEntity[] = ['guest', 'song', 'venue', 'member', 'rsvp', 'expense']
+const ENTITIES: readonly ActivityEntity[] = ['guest', 'song', 'venue', 'member', 'rsvp', 'expense', 'task']
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 const strings = (value: unknown, max: number) => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').slice(0, max) : [])
@@ -130,6 +139,7 @@ export function parseActivityEvent(value: unknown): ActivityEvent | null {
       fields: strings(details.fields, 12),
       artworkUrl: text(details.artworkUrl),
     }),
+    audience: strings(record.audience, 40).map((email) => email.trim().toLowerCase()),
   }
 }
 
@@ -178,6 +188,12 @@ export function describeActivity(event: Pick<ActivityEvent, 'type' | 'entityName
       return `${who} ${verb('הוסיף', 'הוסיפה', feminine)} הוצאה: ${name}${event.details.to ? ` (${event.details.to})` : ''}`
     case 'expense_deleted':
       return `${who} ${verb('מחק', 'מחקה', feminine)} את ההוצאה ${name}`
+    case 'task_added':
+      return `${who} ${verb('הוסיף', 'הוסיפה', feminine)} משימה: ${name}`
+    case 'task_status':
+      return `${who} ${verb('סימן', 'סימנה', feminine)} את המשימה ${name} כ${event.details.to || 'מעודכנת'}`
+    case 'idea_added':
+      return `${who} ${verb('הוסיף', 'הוסיפה', feminine)} רעיון ל${name}${event.details.to ? `: ${event.details.to}` : ''}`
   }
 }
 
@@ -445,4 +461,21 @@ function dayLabel(when: Date, now: Date): string {
   if (sameDay(when, now)) return 'היום'
   if (isYesterday(when, now)) return 'אתמול'
   return when.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })
+}
+
+/** Who besides the couple sees a task's events: the people linked to it. */
+export function taskAudience(task: { people: readonly string[] }): string[] {
+  return [...new Set(task.people.map((email) => email.trim().toLowerCase()).filter(Boolean))].slice(0, 40)
+}
+
+export function taskAddedInput(task: { id: string; title: string; people: readonly string[] }): ActivityInput {
+  return { type: 'task_added', entity: 'task', entityId: task.id, entityName: task.title, audience: taskAudience(task) }
+}
+
+export function taskStatusInput(task: { id: string; title: string; people: readonly string[] }, statusLabel: string): ActivityInput {
+  return { type: 'task_status', entity: 'task', entityId: task.id, entityName: task.title, details: { to: statusLabel }, audience: taskAudience(task) }
+}
+
+export function ideaAddedInput(task: { id: string; title: string; people: readonly string[] }, text: string): ActivityInput {
+  return { type: 'idea_added', entity: 'task', entityId: task.id, entityName: task.title, details: { to: text.slice(0, 120) }, audience: taskAudience(task) }
 }

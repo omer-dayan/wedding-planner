@@ -29,6 +29,8 @@ export interface TaskDraft {
   assignee: string
   /** When it is due, counted in months before the wedding (0 is the wedding month itself). Null for no due date. */
   monthsBefore: number | null
+  /** Emails of the members linked to the task. They see its updates on their home page. */
+  people: string[]
   /** Which built-in task this is, or '' for a task the couple added. */
   builtIn: '' | BuiltInTaskId
 }
@@ -62,7 +64,8 @@ export function normalizeTask(input: TaskDraft): TaskDraft {
   if (months !== null && (!Number.isInteger(months) || months < 0 || months > 36)) errors.push('task-months')
   if (errors.length > 0) throw new ValidationError(errors)
   const builtIn = BUILT_IN_TASKS.some((task) => task.builtIn === input.builtIn) ? input.builtIn : ''
-  return { title, description, notes, status: input.status, assignee, monthsBefore: months, builtIn }
+  const people = [...new Set(input.people.map((email) => email.trim().toLowerCase()).filter((email) => email.includes('@') && email.length < 200))].slice(0, 20)
+  return { title, description, notes, status: input.status, assignee, monthsBefore: months, people, builtIn }
 }
 
 export function parseStoredTask(value: unknown): Task | null {
@@ -78,6 +81,7 @@ export function parseStoredTask(value: unknown): Task | null {
       status: isTaskStatus(record.status) ? record.status : 'todo',
       assignee: text(record.assignee),
       monthsBefore: typeof record.monthsBefore === 'number' ? record.monthsBefore : null,
+      people: Array.isArray(record.people) ? record.people.filter((email): email is string => typeof email === 'string') : [],
       builtIn: BUILT_IN_TASKS.some((task) => task.builtIn === record.builtIn) ? record.builtIn as BuiltInTaskId : '',
     })
     return {
@@ -132,6 +136,7 @@ export function withBuiltInTasks(tasks: readonly Task[]): Task[] {
     status: 'todo' as const,
     assignee: '',
     monthsBefore: builtIn.monthsBefore,
+    people: [],
     builtIn: builtIn.builtIn,
     addedByEmail: '',
     createdAt: '',

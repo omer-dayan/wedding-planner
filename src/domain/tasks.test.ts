@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compareTasks, isUnsavedBuiltIn, withBuiltInTasks, monthsBeforeLabel, normalizeTask, parseStoredTask, taskDueDate, type Task } from './tasks.ts'
 
-const draft = { title: ' לבחור  דיג׳יי ', description: '', notes: '', status: 'todo' as const, assignee: ' כלה ', monthsBefore: 1, builtIn: '' as const }
+const draft = { title: ' לבחור  דיג׳יי ', description: '', notes: '', status: 'todo' as const, assignee: ' כלה ', monthsBefore: 1, people: [] as string[], builtIn: '' as const }
 
 describe('tasks', () => {
   it('cleans a task and rejects one without a title or with a bad due month', () => {

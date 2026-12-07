@@ -1607,3 +1607,5 @@ input[type='color'] { background: transparent; padding: 4px; }
 .home-page .feed-comments { padding: 2px 12px 8px; }
 .feed-sentinel { height: 1px; }
 .feed-loading { text-align: center; margin: 10px 0; }
+.post-color-task { background: linear-gradient(135deg, #3d7d84, #1d4a50); }
+.task-people { margin-top: 0; flex-wrap: wrap; }

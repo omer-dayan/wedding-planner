@@ -82,9 +82,9 @@ export interface FirebaseServices {
   createExpenseRepository: (weddingId: string, logger?: ActivityLogger) => ExpenseRepository
   createSimulationRepository: (weddingId: string) => SimulationRepository
   createSupplierRepository: (weddingId: string) => SupplierRepository
-  createTaskRepository: (weddingId: string) => TaskRepository
+  createTaskRepository: (weddingId: string, logger?: ActivityLogger) => TaskRepository
   createIdeaRepository: (weddingId: string) => IdeaRepository
-  createActivityRepository: (weddingId: string, actor: () => ActivityActor) => ActivityRepository
+  createActivityRepository: (weddingId: string, actor: () => ActivityActor, seesEverything?: () => boolean) => ActivityRepository
   createActivityCommentRepository: (weddingId: string, actor: () => ActivityActor) => ActivityCommentRepository
   createWeddingRepository: (email: string) => WeddingRepository
 }
@@ -112,9 +112,9 @@ export function createFirebaseServices(config: FirebaseWebConfig): FirebaseServi
     createExpenseRepository: (weddingId, logger) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/expenses`, parseStoredExpense, logger), expenseSpec),
     createSimulationRepository: (weddingId) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/simulations`, parseStoredSimulation), simulationSpec),
     createSupplierRepository: (weddingId) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/suppliers`, parseStoredSupplier), supplierSpec),
-    createTaskRepository: (weddingId) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/tasks`, parseStoredTask), taskSpec),
+    createTaskRepository: (weddingId, logger) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/tasks`, parseStoredTask, logger), taskSpec),
     createIdeaRepository: (weddingId) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/ideas`, parseStoredIdea), ideaSpec),
-    createActivityRepository: (weddingId, actor) => createFirestoreActivityRepository(db, weddingId, actor),
+    createActivityRepository: (weddingId, actor, seesEverything) => createFirestoreActivityRepository(db, weddingId, actor, seesEverything),
     createActivityCommentRepository: (weddingId, actor) => createFirestoreActivityCommentRepository(db, weddingId, actor),
     createWeddingRepository: (email) => createFirestoreWeddingRepository(db, email),
   }

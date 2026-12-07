@@ -189,7 +189,11 @@ function WeddingSession({
 }) {
   const actorRef = useRef<ActivityActor>({ email: user.email, name: user.displayName, role: assignedRole(wedding, user.email), photoUrl: user.photoUrl })
   actorRef.current = { email: user.email, name: user.displayName, role: assignedRole(wedding, user.email), photoUrl: user.photoUrl }
-  const activity = useMemo(() => services.createActivityRepository(wedding.id, () => actorRef.current), [services, wedding.id])
+  const seesEverything = isCoupleOrOwner(wedding, user.email)
+  const activity = useMemo(
+    () => services.createActivityRepository(wedding.id, () => actorRef.current, () => seesEverything),
+    [services, wedding.id, seesEverything],
+  )
   const activityComments = useMemo(
     () => services.createActivityCommentRepository(wedding.id, () => actorRef.current),
     [services, wedding.id],
@@ -200,7 +204,7 @@ function WeddingSession({
   const expenses = useMemo(() => services.createExpenseRepository(wedding.id, activity), [services, wedding.id, activity])
   const simulations = useMemo(() => services.createSimulationRepository(wedding.id), [services, wedding.id])
   const suppliers = useMemo(() => services.createSupplierRepository(wedding.id), [services, wedding.id])
-  const tasks = useMemo(() => services.createTaskRepository(wedding.id), [services, wedding.id])
+  const tasks = useMemo(() => services.createTaskRepository(wedding.id, activity), [services, wedding.id, activity])
   const ideas = useMemo(() => services.createIdeaRepository(wedding.id), [services, wedding.id])
   const canEditDate = isCoupleOrOwner(wedding, user.email)
   const value: AppServices = {

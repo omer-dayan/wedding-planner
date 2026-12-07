@@ -29,7 +29,7 @@ export function LocalApp() {
   const expenses = useMemo(() => createLocalExpenseRepository(storage, undefined, activity), [storage, activity])
   const simulations = useMemo(() => createLocalSimulationRepository(storage), [storage])
   const suppliers = useMemo(() => createLocalSupplierRepository(storage), [storage])
-  const tasks = useMemo(() => createLocalTaskRepository(storage), [storage])
+  const tasks = useMemo(() => createLocalTaskRepository(storage, undefined, activity), [storage, activity])
   const ideas = useMemo(() => createLocalIdeaRepository(storage), [storage])
   // The wedding date was stored as a plain string; the other settings are JSON.
   const [settings, setSettings] = useState(() => readSettings((key) => {

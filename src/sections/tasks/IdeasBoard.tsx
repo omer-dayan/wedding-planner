@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useAppServices } from '../../app/useAppServices.ts'
 import { formatDateHe } from '../../domain/blockedDates.ts'
 import type { Idea } from '../../domain/ideas.ts'
+import { ideaAddedInput } from '../../domain/activity.ts'
 import { monthsBeforeLabel, TASK_STATUSES, taskDueDate, type Task, type TaskStatusId } from '../../domain/tasks.ts'
 import { compressCanvas, compressImageFile } from '../../ui/compressImage.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
@@ -38,10 +39,10 @@ export function IdeasBoard({ task, weddingDate, onBack, onEdit, onStatus }: {
   const due = taskDueDate(task.monthsBefore, weddingDate)
 
   async function add() {
-    const ok = await run(() => app.ideas.create({ topic, text, image }, {
-      email: app.user?.email ?? '',
-      name: app.user?.displayName ?? '',
-    }))
+    const ok = await run(async () => {
+      await app.ideas.create({ topic, text, image }, { email: app.user?.email ?? '', name: app.user?.displayName ?? '' })
+      app.activity.append(ideaAddedInput(task, text || (image ? 'תמונה' : '')))
+    })
     if (ok) {
       setText('')
       setImage('')

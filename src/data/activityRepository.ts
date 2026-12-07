@@ -37,12 +37,16 @@ export function createLocalActivityRepository(
         actorPhotoUrl: current.photoUrl.trim(),
         createdAt: new Date().toISOString(),
         details: emptyDetails(input.details),
+        audience: input.audience ?? [],
       }, ...list.items()])
     },
     subscribe(listener) {
       listener(page(list.items()))
       listeners.add(listener)
       return () => listeners.delete(listener)
+    },
+    async countSince(since) {
+      return list.items().filter((event) => !since || event.createdAt > since).length
     },
     async loadMore() {
       shown += ACTIVITY_PAGE_SIZE

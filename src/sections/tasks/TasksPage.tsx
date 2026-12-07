@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useAppServices } from '../../app/useAppServices.ts'
 import { formatDateHe } from '../../domain/blockedDates.ts'
-import { WEDDING_ROLES } from '../../domain/roles.ts'
+import { assignedRole, isCoupleOrOwner, roleLabel, WEDDING_ROLES } from '../../domain/roles.ts'
+
+interface TaskMember {
+  email: string
+  label: string
+}
 import {
   compareTasks,
   isUnsavedBuiltIn,
@@ -53,6 +58,17 @@ export function TasksPage() {
     () => withBuiltInTasks(tasks ?? []).filter((task) => filter === 'all' || task.status === filter).sort(compareTasks),
     [tasks, filter],
   )
+  // Members besides the couple, who only see the updates of tasks they are on.
+  const members = useMemo<TaskMember[]>(() => {
+    const wedding = app.wedding
+    if (!wedding) return []
+    return [...new Set(wedding.memberEmails.map((email) => email.trim().toLowerCase()))]
+      .filter((email) => !isCoupleOrOwner(wedding, email))
+      .map((email) => {
+        const role = assignedRole(wedding, email)
+        return { email, label: role ? `${roleLabel(role)} · ${email.split('@')[0]}` : email }
+      })
+  }, [app.wedding])
   const count = (status: Filter) => withBuiltInTasks(tasks ?? []).filter((task) => status === 'all' || task.status === status).length
   const assignees = useMemo(() => {
     const names = new Set<string>(WEDDING_ROLES.map((role) => role.label))
@@ -92,7 +108,7 @@ export function TasksPage() {
         />
         <Dialog open={editing !== null} title="עריכת משימה" onClose={() => setEditing(null)}>
           {editing && editing !== 'new' && (
-            <TaskForm key={editing.id} task={editing} weddingDate={weddingDate} assignees={assignees} busy={busy} error={error} onCancel={() => setEditing(null)} onSubmit={save} />
+            <TaskForm key={editing.id} task={editing} weddingDate={weddingDate} assignees={assignees} members={members} busy={busy} error={error} onCancel={() => setEditing(null)} onSubmit={save} />
           )}
         </Dialog>
       </section>
@@ -143,6 +159,7 @@ export function TasksPage() {
                       </span>
                     )}
                     {task.assignee && <span className="mini-chip">{task.assignee}</span>}
+                    {task.people.length > 0 && <span className="mini-chip" title={task.people.join(', ')}>👥 {task.people.length}</span>}
                   </span>
                 </button>
                 <div className="status-wrap">
@@ -178,6 +195,7 @@ export function TasksPage() {
             task={editing === 'new' ? null : editing}
             weddingDate={weddingDate}
             assignees={assignees}
+            members={members}
             busy={busy}
             error={error}
             onCancel={() => setEditing(null)}
@@ -201,10 +219,11 @@ export function TasksPage() {
   )
 }
 
-function TaskForm({ task, weddingDate, assignees, busy, error, onCancel, onSubmit }: {
+function TaskForm({ task, weddingDate, assignees, members, busy, error, onCancel, onSubmit }: {
   task: Task | null
   weddingDate: string
   assignees: readonly string[]
+  members: readonly TaskMember[]
   busy: boolean
   error: string | null
   onCancel: () => void
@@ -216,6 +235,7 @@ function TaskForm({ task, weddingDate, assignees, busy, error, onCancel, onSubmi
   const [status, setStatus] = useState<TaskStatusId>(task?.status ?? 'todo')
   const [assignee, setAssignee] = useState(task?.assignee ?? '')
   const [months, setMonths] = useState(task?.monthsBefore != null ? String(task.monthsBefore) : '')
+  const [people, setPeople] = useState<string[]>(task?.people ?? [])
   const [formError, setFormError] = useState<string | null>(null)
   const monthsBefore = months.trim() === '' ? null : Number(months)
   const due = monthsBefore !== null && Number.isInteger(monthsBefore) ? taskDueDate(monthsBefore, weddingDate) : ''
@@ -224,7 +244,7 @@ function TaskForm({ task, weddingDate, assignees, busy, error, onCancel, onSubmi
     event.preventDefault()
     try {
       setFormError(null)
-      await onSubmit(normalizeTask({ title, description, notes, status, assignee, monthsBefore, builtIn: task?.builtIn ?? '' }))
+      await onSubmit(normalizeTask({ title, description, notes, status, assignee, monthsBefore, people, builtIn: task?.builtIn ?? '' }))
     } catch (failure) {
       setFormError(messageFrom(failure))
     }
@@ -247,6 +267,23 @@ function TaskForm({ task, weddingDate, assignees, busy, error, onCancel, onSubmi
           {assignees.map((name) => <option key={name} value={name} />)}
         </datalist>
       </label>
+      {members.length > 0 && (
+        <div className="field">
+          <span>אנשים במשימה</span>
+          <div className="chip-row task-people" role="group" aria-label="אנשים במשימה">
+            {members.map((member) => {
+              const on = people.includes(member.email)
+              return (
+                <button key={member.email} type="button" className={on ? 'chip chip-on' : 'chip'} aria-pressed={on}
+                  onClick={() => setPeople((current) => (on ? current.filter((email) => email !== member.email) : [...current, member.email]))}>
+                  {member.label}
+                </button>
+              )
+            })}
+          </div>
+          <span className="hint">הם יראו את העדכונים של המשימה הזו בעמוד הבית שלהם. החתן והכלה רואים הכל.</span>
+        </div>
+      )}
       <label className="field">
         <span>תאריך יעד: כמה חודשים לפני החתונה</span>
         <input value={months} type="number" inputMode="numeric" min={0} max={36} placeholder="למשל 1" onChange={(event) => setMonths(event.target.value)} />

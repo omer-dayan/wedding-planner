@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAppServices } from '../app/useAppServices.ts'
 import { useHashSection } from '../app/useHashSection.ts'
-import { unreadCount } from '../domain/activity.ts'
-import { isCoupleOrOwner } from '../domain/roles.ts'
 import { sections } from '../sections/registry.tsx'
 import { readLastSeen } from '../sections/home/seen.ts'
 import { applyPalette } from '../domain/palette.ts'
@@ -12,7 +10,8 @@ const TAB_IDS = ['home', 'guests', 'music', 'suppliers', 'expenses', 'tasks'] as
 export function AppShell() {
   const app = useAppServices()
   const section = useHashSection()
-  const canSeeFeed = isCoupleOrOwner(app.wedding, app.user?.email ?? null)
+  // Everyone has a home page; members who are not the couple see only the updates meant for them.
+  const canSeeFeed = true
   const tabs = sections.filter((item) => TAB_IDS.includes(item.id as (typeof TAB_IDS)[number]) && (item.id !== 'home' || canSeeFeed))
   const current = sections.find((item) => item.id === (section === 'home' && !canSeeFeed ? 'guests' : section)) ?? sections[0]
   const [unread, setUnread] = useState(0)
@@ -43,15 +42,20 @@ export function AppShell() {
     if (!canSeeFeed) return
     const scope = app.wedding?.id ?? 'local'
     const email = app.user?.email ?? 'local'
-    const refresh = (events: { createdAt: string }[]) => {
+    let latest = 0
+    // Counts every unseen update, not only the page of the feed that is loaded.
+    const refresh = () => {
       if (window.location.hash.startsWith('#/home') || window.location.hash === '#home') {
         setUnread(0)
         return
       }
-      setUnread(unreadCount(events, readLastSeen(scope, email)))
+      const call = ++latest
+      void app.activity.countSince(readLastSeen(scope, email)).then((count) => {
+        if (call === latest) setUnread(count)
+      }, () => undefined)
     }
-    const stop = app.activity.subscribe((page) => refresh(page.events))
-    const onSeen = () => refresh([])
+    const stop = app.activity.subscribe(() => refresh())
+    const onSeen = () => refresh()
     window.addEventListener('activity-seen', onSeen)
     return () => {
       stop()
