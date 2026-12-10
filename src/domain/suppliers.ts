@@ -57,6 +57,8 @@ export interface SupplierDraft {
   packages: PackagePrices
   /** Makeup and hair only: the package the couple is going with. */
   package: MakeupPackageId
+  /** Paid so far to this supplier, in agorot. */
+  deposit: number
   status: SupplierStatusId
   phone: string
   notes: string
@@ -117,6 +119,7 @@ export function normalizeSupplier(input: SupplierDraft): SupplierDraft {
   if (!ID.test(input.typeId)) errors.push('supplier-type')
   if (!Number.isInteger(input.price) || input.price < 0 || input.price > 1_000_000_000) errors.push('supplier-price')
   if (!isSupplierStatus(input.status)) errors.push('supplier-status')
+  if (!Number.isInteger(input.deposit) || input.deposit < 0 || input.deposit > 1_000_000_000) errors.push('supplier-price')
   if (phone.length > 40) errors.push('phone-length')
   if (notes.length > 2000) errors.push('notes-length')
   const makeup = input.typeId === MAKEUP_TYPE
@@ -124,7 +127,7 @@ export function normalizeSupplier(input: SupplierDraft): SupplierDraft {
   if (makeup && Object.values(packages).some((value) => !Number.isInteger(value) || value < 0 || value > 1_000_000_000)) errors.push('supplier-price')
   const chosen = makeup && isPackage(input.package) ? input.package : 'base'
   if (errors.length > 0) throw new ValidationError([...new Set(errors)])
-  return { name, typeId: input.typeId, price: makeup ? packages[chosen] : input.price, packages, package: chosen, status: input.status, phone, notes }
+  return { name, typeId: input.typeId, price: makeup ? packages[chosen] : input.price, packages, package: chosen, deposit: input.deposit, status: input.status, phone, notes }
 }
 
 export function parseStoredSupplier(value: unknown): Supplier | null {
@@ -139,6 +142,7 @@ export function parseStoredSupplier(value: unknown): Supplier | null {
       price: typeof record.price === 'number' ? record.price : 0,
       packages: storedPackages(record.packages),
       package: isPackage(record.package) ? record.package : 'base',
+      deposit: typeof record.deposit === 'number' ? record.deposit : 0,
       status: isSupplierStatus(record.status) ? record.status : 'want',
       phone: text(record.phone),
       notes: text(record.notes),

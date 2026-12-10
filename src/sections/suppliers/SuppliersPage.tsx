@@ -306,7 +306,7 @@ function SupplierForm({ supplier, typeId, types, busy, error, onCancel, onSubmit
     const prices = { base: toAgorot(packages.base), chuppah: toAgorot(packages.chuppah), full: toAgorot(packages.full) }
     try {
       setFormError(null)
-      await onSubmit(normalizeSupplier({ name, typeId: type, price: toAgorot(price), packages: prices, package: chosenPackage, status, phone, notes }))
+      await onSubmit(normalizeSupplier({ name, typeId: type, price: toAgorot(price), packages: prices, package: chosenPackage, deposit: supplier?.deposit ?? 0, status, phone, notes }))
     } catch (failure) {
       setFormError(messageFrom(failure))
     }

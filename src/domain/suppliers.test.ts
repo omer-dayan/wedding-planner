@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { allSupplierTypes, compareSuppliers, normalizeSupplier, normalizeSupplierTypes, parseStoredSupplier, readSupplierTypes, type Supplier } from './suppliers.ts'
 
-const draft = { name: ' די ג׳יי  רון ', typeId: 't_dj', price: 800_000, packages: { base: 0, chuppah: 0, full: 0 }, package: 'base' as const, status: 'want' as const, phone: '', notes: '' }
+const draft = { name: ' די ג׳יי  רון ', typeId: 't_dj', price: 800_000, packages: { base: 0, chuppah: 0, full: 0 }, package: 'base' as const, deposit: 0, status: 'want' as const, phone: '', notes: '' }
 
 describe('suppliers', () => {
   it('cleans a supplier and rejects one with no name or type', () => {

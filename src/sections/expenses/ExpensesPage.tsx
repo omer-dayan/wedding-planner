@@ -21,6 +21,7 @@ import { messageFrom } from '../../ui/messageFrom.ts'
 import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
 import { SimulationsPanel } from './SimulationsPanel.tsx'
 import { committedVenue } from '../../domain/simulations.ts'
+import { budgetSummary } from '../../domain/budget.ts'
 import type { Venue } from '../../domain/venues.ts'
 import { allSupplierTypes, packageLabel, MAKEUP_TYPE, type Supplier } from '../../domain/suppliers.ts'
 
@@ -76,9 +77,19 @@ export function ExpensesPage() {
     () => suppliers.filter((supplier) => supplier.status === 'chosen').sort((a, b) => b.price - a.price),
     [suppliers],
   )
-  const suppliersTotal = chosenSuppliers.reduce((sum, supplier) => sum + supplier.price, 0)
   const typeLabel = (typeId: string) => allSupplierTypes(app.supplierTypes).find((type) => type.id === typeId)?.label ?? 'ספק'
-  const total = (venueLine?.amount != null ? venueLine.amount + expenseTotal(ordered) - venuePaid : expenseTotal(ordered)) + suppliersTotal
+  const summary = budgetSummary({ venueAmount: venueLine?.amount ?? null, suppliers: chosenSuppliers, expenses: ordered })
+
+  async function saveDeposit(supplier: Supplier, value: string) {
+    const deposit = value.trim() === '' ? 0 : Math.round(Number(value.replace(/[,₪\s]/g, '')) * 100)
+    if (!Number.isFinite(deposit) || deposit === supplier.deposit) return
+    setError(null)
+    try {
+      await app.suppliers.update(supplier.id, { ...supplier, deposit })
+    } catch (failure) {
+      setError(messageFrom(failure))
+    }
+  }
 
   async function save(draft: ExpenseDraft) {
     setSaving(true)
@@ -118,6 +129,9 @@ export function ExpensesPage() {
           <p>{tab === 'simulation' ? 'כמה החתונה תעלה, וכמה כל אורח צריך לשים כדי לכסות אותה.' : 'כל מה ששולם לחתונה, בשקלים.'}</p>
         </div>
       </header>
+      {expenses !== null && (
+        <BudgetOverview target={app.budgetTarget} expected={summary.expected} paid={summary.paid} onSaveTarget={manage ? app.onSetBudgetTarget : null} />
+      )}
       <div className="sub-tabs" role="tablist" aria-label="חלקי התקציב">
         <button type="button" role="tab" aria-selected={tab === 'simulation'} onClick={() => chooseTab('simulation')}>סימולציה</button>
         <button type="button" role="tab" aria-selected={tab === 'expenses'} onClick={() => chooseTab('expenses')}>הוצאות</button>
@@ -132,15 +146,6 @@ export function ExpensesPage() {
         <p className="hint">טוען הוצאות…</p>
       ) : (
         <>
-          <article className="stat-card" data-testid="expense-total">
-            <p className="stat-label">סה״כ</p>
-            <p className="stat-value">{formatShekels(total)}</p>
-            <p className="stat-hint">
-              {ordered.length.toLocaleString('he-IL')} הוצאות
-              {venueLine?.amount != null ? ', עלות האולם' : ''}
-              {chosenSuppliers.length > 0 ? ` ו־${chosenSuppliers.length.toLocaleString('he-IL')} ספקים שבחרנו` : ''}
-            </p>
-          </article>
           {venueLine && (
             <article className="expense-card venue-expense" aria-label="עלות האולם">
               <div className="expense-copy">
@@ -164,6 +169,19 @@ export function ExpensesPage() {
                 <h2>{typeLabel(supplier.typeId)}: {supplier.name}</h2>
                 <p>{supplier.typeId === MAKEUP_TYPE ? `${packageLabel(supplier.package)} · ` : ''}ספק שבחרנו · מתעדכן מעמוד הספקים</p>
                 {supplier.price === 0 && <p className="cell-note">לספק עדיין אין מחיר. הוסיפו אותו בעמוד הספקים.</p>}
+                <label className="deposit-field">
+                  <span>שילמנו מקדמה (₪)</span>
+                  <input
+                    key={`${supplier.id}:${supplier.deposit}`}
+                    defaultValue={supplier.deposit ? String(supplier.deposit / 100) : ''}
+                    inputMode="decimal"
+                    placeholder="0"
+                    disabled={!manage}
+                    onBlur={(event) => void saveDeposit(supplier, event.target.value)}
+                    onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
+                  />
+                </label>
+                {supplier.deposit > 0 && supplier.price > 0 && <p className="cell-note">נשאר לשלם {formatShekels(Math.max(0, supplier.price - supplier.deposit))}</p>}
               </div>
               <strong className="expense-amount">{supplier.price > 0 ? formatShekels(supplier.price) : '—'}</strong>
             </article>
@@ -298,4 +316,75 @@ function formatPaidOn(value: string): string {
   const [year, month, day] = value.split('-')
   if (!year || !month || !day) return value
   return `${day}.${month}.${year}`
+}
+
+/**
+ * The budget the couple set, what the deals they closed will cost, and what has been paid so far,
+ * as nested bars: paid sits inside expected, which sits inside the budget.
+ */
+function BudgetOverview({ target, expected, paid, onSaveTarget }: {
+  target: number
+  expected: number
+  paid: number
+  onSaveTarget: ((value: number) => Promise<void>) | null
+}) {
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const scale = Math.max(target, expected, 1)
+  const width = (amount: number) => `${Math.min(100, (amount / scale) * 100)}%`
+  const over = target > 0 && expected > target
+  const percent = (amount: number) => (target > 0 ? ` · ${Math.round((amount / target) * 100)}%` : '')
+
+  async function save() {
+    const amount = value.trim() === '' ? 0 : Math.round(Number(value.replace(/[,₪\s]/g, '')) * 100)
+    if (!onSaveTarget || !Number.isFinite(amount)) return
+    try {
+      setError(null)
+      await onSaveTarget(amount)
+      setEditing(false)
+    } catch (failure) {
+      setError(messageFrom(failure))
+    }
+  }
+
+  return (
+    <section className="panel budget-overview" aria-label="התקציב">
+      <div className="budget-target">
+        <div>
+          <span className="budget-overview-label">התקציב שלנו</span>
+          {editing ? (
+            <form className="budget-target-form" onSubmit={(event) => { event.preventDefault(); void save() }}>
+              <input value={value} inputMode="decimal" autoFocus placeholder="למשל 250000" onChange={(event) => setValue(event.target.value)} aria-label="התקציב בשקלים" />
+              <button type="submit" className="btn btn-primary btn-small">שמירה</button>
+              <button type="button" className="btn btn-ghost btn-small" onClick={() => setEditing(false)}>ביטול</button>
+            </form>
+          ) : (
+            <strong className="budget-target-value">{target > 0 ? formatShekels(target) : 'עוד לא הגדרתם'}</strong>
+          )}
+        </div>
+        {onSaveTarget && !editing && (
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => { setValue(target ? String(target / 100) : ''); setEditing(true) }}>
+            {target > 0 ? 'שינוי' : 'הגדרת תקציב'}
+          </button>
+        )}
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="budget-meter" role="img" aria-label={`תקציב ${formatShekels(target)}, צפוי לצאת ${formatShekels(expected)}, שולם ${formatShekels(paid)}`}>
+        <span className={`budget-meter-expected${over ? ' is-over' : ''}`} style={{ width: width(expected) }} />
+        <span className="budget-meter-paid" style={{ width: width(paid) }} />
+        {target > 0 && expected > target && <span className="budget-meter-target" style={{ insetInlineStart: width(target) }} />}
+      </div>
+      <dl className="budget-figures">
+        <div><dt><span className="swatch budget-swatch-paid" />שילמנו עד עכשיו</dt><dd>{formatShekels(paid)}{percent(paid)}</dd></div>
+        <div><dt><span className={`swatch budget-swatch-expected${over ? ' is-over' : ''}`} />צפוי לצאת על מה שסגרנו</dt><dd>{formatShekels(expected)}{percent(expected)}</dd></div>
+        {target > 0 && (
+          <div className={over ? 'is-over' : 'is-left'}>
+            <dt>{over ? 'חריגה מהתקציב' : 'נשאר בתקציב'}</dt>
+            <dd>{formatShekels(Math.abs(target - expected))}</dd>
+          </div>
+        )}
+      </dl>
+    </section>
+  )
 }

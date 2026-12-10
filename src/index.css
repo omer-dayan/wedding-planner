@@ -1616,3 +1616,28 @@ input[type='color'] { background: transparent; padding: 4px; }
 .package-choice-label { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
 .package-summary { font-size: 0.8rem; color: var(--muted); }
 .package-summary .is-chosen { color: var(--ink); font-weight: 700; }
+
+/* Budget overview: paid inside expected inside the budget */
+.budget-overview { display: grid; gap: 12px; margin: 0 0 14px; }
+.budget-target { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+.budget-overview-label { display: block; color: var(--muted); font-size: 0.85rem; }
+.budget-target-value { font-size: 1.6rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.budget-target-form { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.budget-target-form input { width: 140px; }
+.budget-meter { position: relative; height: 18px; border-radius: 999px; background: var(--fill); overflow: hidden; }
+.budget-meter span { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 999px; }
+.budget-meter-expected { background: color-mix(in srgb, var(--accent) 35%, var(--surface)); }
+.budget-meter-expected.is-over { background: color-mix(in srgb, var(--no) 40%, var(--surface)); }
+.budget-meter-paid { background: var(--accent); }
+.budget-meter-target { width: 2px; background: var(--ink); border-radius: 0; }
+.budget-figures { margin: 0; display: grid; gap: 4px; }
+.budget-figures > div { display: flex; justify-content: space-between; gap: 10px; font-size: 0.9rem; }
+.budget-figures dt { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.budget-figures dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.budget-swatch-paid { background: var(--accent); }
+.budget-swatch-expected { background: color-mix(in srgb, var(--accent) 35%, var(--surface)); }
+.budget-swatch-expected.is-over { background: color-mix(in srgb, var(--no) 40%, var(--surface)); }
+.budget-figures .is-left dd { color: var(--ok); }
+.budget-figures .is-over dt, .budget-figures .is-over dd { color: var(--no); }
+.deposit-field { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 0.85rem; color: var(--muted); }
+.deposit-field input { width: 110px; min-height: 36px; padding: 4px 10px; }

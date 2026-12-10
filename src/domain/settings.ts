@@ -1,3 +1,4 @@
+import { ValidationError } from './errors.ts'
 import { normalizeBlockedDates, readBlockedDates } from './blockedDates.ts'
 import { normalizeFamilyPlaces, readFamilyPlaces } from './geo.ts'
 import { normalizeGuestCategories, readGuestCategories } from './guestCategories.ts'
@@ -5,6 +6,16 @@ import { normalizeWeddingDate } from './members.ts'
 import { readPalette } from './palette.ts'
 import { normalizeVenueQuestions, readVenueQuestions } from './venueQuestions.ts'
 import { normalizeSupplierTypes, readSupplierTypes } from './suppliers.ts'
+
+/** The budget the couple set for themselves, in agorot; 0 when not set. */
+function readBudgetTarget(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100_000_000_000 ? value : 0
+}
+
+function normalizeBudgetTarget(value: number): number {
+  if (!Number.isInteger(value) || value < 0 || value > 100_000_000_000) throw new ValidationError(['budget-target'])
+  return value
+}
 
 /** Wedding-wide settings the couple edits. `read` accepts anything stored; `normalize` validates a new value. */
 export const SETTINGS = {
@@ -15,6 +26,7 @@ export const SETTINGS = {
   blockedDates: { read: readBlockedDates, normalize: normalizeBlockedDates },
   palette: { read: readPalette, normalize: readPalette },
   supplierTypes: { read: readSupplierTypes, normalize: normalizeSupplierTypes },
+  budgetTarget: { read: readBudgetTarget, normalize: normalizeBudgetTarget },
 }
 
 export type SettingKey = keyof typeof SETTINGS
@@ -44,5 +56,6 @@ export function settingSetters(save: SaveSetting | null) {
     onSetBlockedDates: setter('blockedDates'),
     onSetPalette: setter('palette'),
     onSetSupplierTypes: setter('supplierTypes'),
+    onSetBudgetTarget: setter('budgetTarget'),
   }
 }
