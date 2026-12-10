@@ -219,7 +219,9 @@ service cloud.firestore {
     }
 
     function validSupplier(data) {
-      return data.keys().hasOnly(['name', 'typeId', 'price', 'status', 'phone', 'notes', 'addedByEmail', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'typeId', 'price', 'packages', 'package', 'status', 'phone', 'notes', 'addedByEmail', 'createdAt', 'updatedAt'])
+        && (!data.keys().hasAny(['packages']) || (data.packages is map && data.packages.size() <= 3))
+        && (!data.keys().hasAny(['package']) || data.package in ['base', 'chuppah', 'full'])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 120
         && data.typeId is string && data.typeId.size() > 0 && data.typeId.size() <= 80
         && data.price is int && data.price >= 0 && data.price <= 1000000000

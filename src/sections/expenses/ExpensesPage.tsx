@@ -22,7 +22,7 @@ import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
 import { SimulationsPanel } from './SimulationsPanel.tsx'
 import { committedVenue } from '../../domain/simulations.ts'
 import type { Venue } from '../../domain/venues.ts'
-import type { Supplier } from '../../domain/suppliers.ts'
+import { allSupplierTypes, packageLabel, MAKEUP_TYPE, type Supplier } from '../../domain/suppliers.ts'
 
 type BudgetTab = 'simulation' | 'expenses'
 const TAB_KEY = 'wedding-planner.budgetTab'
@@ -77,7 +77,7 @@ export function ExpensesPage() {
     [suppliers],
   )
   const suppliersTotal = chosenSuppliers.reduce((sum, supplier) => sum + supplier.price, 0)
-  const typeLabel = (typeId: string) => app.supplierTypes.find((type) => type.id === typeId)?.label ?? 'ספק'
+  const typeLabel = (typeId: string) => allSupplierTypes(app.supplierTypes).find((type) => type.id === typeId)?.label ?? 'ספק'
   const total = (venueLine?.amount != null ? venueLine.amount + expenseTotal(ordered) - venuePaid : expenseTotal(ordered)) + suppliersTotal
 
   async function save(draft: ExpenseDraft) {
@@ -162,7 +162,7 @@ export function ExpensesPage() {
             <article key={supplier.id} className="expense-card venue-expense" aria-label={`ספק שבחרנו: ${supplier.name}`}>
               <div className="expense-copy">
                 <h2>{typeLabel(supplier.typeId)}: {supplier.name}</h2>
-                <p>ספק שבחרנו · מתעדכן מעמוד הספקים</p>
+                <p>{supplier.typeId === MAKEUP_TYPE ? `${packageLabel(supplier.package)} · ` : ''}ספק שבחרנו · מתעדכן מעמוד הספקים</p>
                 {supplier.price === 0 && <p className="cell-note">לספק עדיין אין מחיר. הוסיפו אותו בעמוד הספקים.</p>}
               </div>
               <strong className="expense-amount">{supplier.price > 0 ? formatShekels(supplier.price) : '—'}</strong>

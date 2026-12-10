@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { compareSuppliers, normalizeSupplier, normalizeSupplierTypes, parseStoredSupplier, readSupplierTypes, type Supplier } from './suppliers.ts'
+import { allSupplierTypes, compareSuppliers, normalizeSupplier, normalizeSupplierTypes, parseStoredSupplier, readSupplierTypes, type Supplier } from './suppliers.ts'
 
-const draft = { name: ' די ג׳יי  רון ', typeId: 't_dj', price: 800_000, status: 'want' as const, phone: '', notes: '' }
+const draft = { name: ' די ג׳יי  רון ', typeId: 't_dj', price: 800_000, packages: { base: 0, chuppah: 0, full: 0 }, package: 'base' as const, status: 'want' as const, phone: '', notes: '' }
 
 describe('suppliers', () => {
   it('cleans a supplier and rejects one with no name or type', () => {
@@ -9,6 +9,14 @@ describe('suppliers', () => {
     expect(() => normalizeSupplier({ ...draft, name: ' ' })).toThrow(/supplier-name/)
     expect(() => normalizeSupplier({ ...draft, typeId: '' })).toThrow(/supplier-type/)
     expect(parseStoredSupplier({ id: 's1', ...draft, status: 'bogus' })?.status).toBe('want')
+  })
+
+  it('prices a makeup and hair offer by the package the couple chose', () => {
+    const packages = { base: 250_000, chuppah: 320_000, full: 400_000 }
+    expect(normalizeSupplier({ ...draft, typeId: 'makeup', packages, package: 'chuppah' })).toMatchObject({ price: 320_000, package: 'chuppah' })
+    expect(normalizeSupplier({ ...draft, typeId: 'makeup', packages, package: 'bogus' as never }).price).toBe(250_000)
+    expect(normalizeSupplier({ ...draft, packages }).packages).toEqual({ base: 0, chuppah: 0, full: 0 })
+    expect(allSupplierTypes([{ id: 't_dj', label: 'דיג׳יי' }]).map((type) => type.label)).toEqual(['איפור ושיער', 'דיג׳יי'])
   })
 
   it('keeps supplier types unique and drops broken stored ones', () => {

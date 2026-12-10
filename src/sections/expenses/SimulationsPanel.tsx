@@ -17,7 +17,7 @@ import {
 import { formatPortionPrice, portionQuote } from '../../domain/venuePrice.ts'
 import { offerTitle, type Venue } from '../../domain/venues.ts'
 import type { Guest } from '../../domain/types.ts'
-import { compareSuppliers, type Supplier } from '../../domain/suppliers.ts'
+import { allSupplierTypes, compareSuppliers, type Supplier } from '../../domain/suppliers.ts'
 import { Fab } from '../../ui/Fab.tsx'
 import { messageFrom } from '../../ui/messageFrom.ts'
 import { useAction } from '../../ui/useAction.ts'
@@ -146,7 +146,7 @@ function SimulationEditor({
   function addSupplier(id: string) {
     const supplier = suppliers.find((item) => item.id === id)
     if (!supplier) return
-    const type = app.supplierTypes.find((item) => item.id === supplier.typeId)?.label
+    const type = allSupplierTypes(app.supplierTypes).find((item) => item.id === supplier.typeId)?.label
     const label = (type ? `${type}: ${supplier.name}` : supplier.name).slice(0, 60)
     setExtras((current) => [...current, { ...createExtra(), label, amount: supplier.price ? String(supplier.price / 100) : '' }])
   }
@@ -268,7 +268,7 @@ function SimulationEditor({
             {suppliers.length > 0 && (
               <select aria-label="הוספה מרשימת הספקים" value="" disabled={extras.length >= 40} onChange={(event) => addSupplier(event.target.value)}>
                 <option value="">+ מהספקים</option>
-                {app.supplierTypes.map((type) => {
+                {allSupplierTypes(app.supplierTypes).map((type) => {
                   const ofType = suppliers.filter((supplier) => supplier.typeId === type.id)
                   return ofType.length > 0 && (
                     <optgroup key={type.id} label={type.label}>

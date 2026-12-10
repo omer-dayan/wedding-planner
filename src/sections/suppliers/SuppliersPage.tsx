@@ -4,6 +4,12 @@ import { useAppServices } from '../../app/useAppServices.ts'
 import { formatShekels } from '../../domain/expenses.ts'
 import { isCoupleOrOwner } from '../../domain/roles.ts'
 import {
+  allSupplierTypes,
+  BUILT_IN_SUPPLIER_TYPES,
+  MAKEUP_PACKAGES,
+  MAKEUP_TYPE,
+  packageLabel,
+  type MakeupPackageId,
   compareSuppliers,
   createSupplierType,
   normalizeSupplier,
@@ -29,7 +35,9 @@ const TAB_KEY = 'wedding-planner.supplierTab'
 export function SuppliersPage() {
   const app = useAppServices()
   const manage = isCoupleOrOwner(app.wedding, app.user?.email ?? null)
-  const types = app.supplierTypes
+  // The couple's own types, which they can rename and delete, and all types including the built-in ones.
+  const storedTypes = app.supplierTypes
+  const types = allSupplierTypes(storedTypes)
   const [suppliers, setSuppliers] = useState<Supplier[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [tab, setTab] = useState(() => {
@@ -78,10 +86,10 @@ export function SuppliersPage() {
     return run(async () => {
       if (typeDialog === 'new') {
         const created = createSupplierType(label)
-        await save([...types, created])
+        await save([...storedTypes, created])
         choose(created.id)
       } else if (typeDialog) {
-        await save(types.map((type) => (type.id === typeDialog.id ? { ...type, label } : type)))
+        await save(storedTypes.map((type) => (type.id === typeDialog.id ? { ...type, label } : type)))
       }
       setTypeDialog(null)
     })
@@ -94,7 +102,7 @@ export function SuppliersPage() {
       return
     }
     const save = app.onSetSupplierTypes
-    await run(() => save(types.filter((item) => item.id !== type.id)))
+    await run(() => save(storedTypes.filter((item) => item.id !== type.id)))
   }
 
   async function changeStatus(supplier: Supplier, status: SupplierStatusId) {
@@ -135,7 +143,7 @@ export function SuppliersPage() {
           ))}
           {manage && <button type="button" className="chip chip-add" onClick={() => setTypeDialog('new')}>+ סוג ספק</button>}
         </div>
-        {manage && active && (
+        {manage && active && !BUILT_IN_SUPPLIER_TYPES.some((type) => type.id === active.id) && (
           <OverflowMenu label={`פעולות על ${active.label}`}>
             <button type="button" role="menuitem" onClick={() => setTypeDialog(active)}>שינוי שם</button>
             <button type="button" role="menuitem" className="menu-danger" onClick={() => void removeType(active)}>מחיקת הסוג</button>
@@ -164,7 +172,8 @@ export function SuppliersPage() {
                   <li key={supplier.id} className={`supplier-card supplier-${supplier.status}`}>
                     <div className="supplier-copy">
                       <strong className={supplier.status === 'rejected' ? 'is-struck' : undefined}>{supplier.name}</strong>
-                      <span>{supplier.price > 0 ? formatShekels(supplier.price) : 'בלי מחיר'}{supplier.phone ? ` · ${supplier.phone}` : ''}</span>
+                      <span>{supplier.price > 0 ? formatShekels(supplier.price) : 'בלי מחיר'}{supplier.typeId === MAKEUP_TYPE ? ` · ${packageLabel(supplier.package)}` : ''}{supplier.phone ? ` · ${supplier.phone}` : ''}</span>
+                      {supplier.typeId === MAKEUP_TYPE && <PackageSummary supplier={supplier} />}
                       {supplier.notes && <span className="cell-note">{supplier.notes}</span>}
                     </div>
                     <div className="status-wrap">
@@ -278,6 +287,14 @@ function SupplierForm({ supplier, typeId, types, busy, error, onCancel, onSubmit
   const [name, setName] = useState(supplier?.name ?? '')
   const [type, setType] = useState(typeId)
   const [price, setPrice] = useState(supplier && supplier.price ? String(supplier.price / 100) : '')
+  const shekels = (agorot: number) => (agorot ? String(agorot / 100) : '')
+  const [packages, setPackages] = useState<Record<MakeupPackageId, string>>({
+    base: shekels(supplier?.packages.base ?? 0),
+    chuppah: shekels(supplier?.packages.chuppah ?? 0),
+    full: shekels(supplier?.packages.full ?? 0),
+  })
+  const [chosenPackage, setChosenPackage] = useState<MakeupPackageId>(supplier?.package ?? 'base')
+  const makeup = type === MAKEUP_TYPE
   const [status, setStatus] = useState<SupplierStatusId>(supplier?.status ?? 'want')
   const [phone, setPhone] = useState(supplier?.phone ?? '')
   const [notes, setNotes] = useState(supplier?.notes ?? '')
@@ -285,10 +302,11 @@ function SupplierForm({ supplier, typeId, types, busy, error, onCancel, onSubmit
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    const amount = price.trim() === '' ? 0 : Math.round(Number(price.replace(/[,₪\s]/g, '')) * 100)
+    const toAgorot = (value: string) => (value.trim() === '' ? 0 : Math.round(Number(value.replace(/[,₪\s]/g, '')) * 100))
+    const prices = { base: toAgorot(packages.base), chuppah: toAgorot(packages.chuppah), full: toAgorot(packages.full) }
     try {
       setFormError(null)
-      await onSubmit(normalizeSupplier({ name, typeId: type, price: amount, status, phone, notes }))
+      await onSubmit(normalizeSupplier({ name, typeId: type, price: toAgorot(price), packages: prices, package: chosenPackage, status, phone, notes }))
     } catch (failure) {
       setFormError(messageFrom(failure))
     }
@@ -300,10 +318,32 @@ function SupplierForm({ supplier, typeId, types, busy, error, onCancel, onSubmit
         <span>שם הספק</span>
         <input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
       </label>
-      <label className="field">
-        <span>מחיר (₪)</span>
-        <input value={price} inputMode="decimal" placeholder="למשל 8000" onChange={(event) => setPrice(event.target.value)} />
-      </label>
+      {makeup ? (
+        <fieldset className="field package-prices">
+          <legend>מחירים בהצעה (₪)</legend>
+          {MAKEUP_PACKAGES.map((item) => (
+            <label key={item.id} className="package-row">
+              <span>{item.label}</span>
+              <input value={packages[item.id]} inputMode="decimal" placeholder={item.id === 'base' ? 'למשל 2500' : 'אם יש'}
+                onChange={(event) => setPackages((current) => ({ ...current, [item.id]: event.target.value }))} />
+            </label>
+          ))}
+          <span className="package-choice-label">החבילה שבחרנו</span>
+          <div className="segment" role="radiogroup" aria-label="החבילה שבחרנו">
+            {MAKEUP_PACKAGES.map((item) => (
+              <button key={item.id} type="button" role="radio" aria-checked={chosenPackage === item.id} className={chosenPackage === item.id ? 'segment-on' : undefined} onClick={() => setChosenPackage(item.id)}>
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <span className="hint">המחיר של החבילה שבחרתם הוא מה שייכנס לתקציב ולסימולציה.</span>
+        </fieldset>
+      ) : (
+        <label className="field">
+          <span>מחיר (₪)</span>
+          <input value={price} inputMode="decimal" placeholder="למשל 8000" onChange={(event) => setPrice(event.target.value)} />
+        </label>
+      )}
       <label className="field">
         <span>סוג</span>
         <select value={type} onChange={(event) => setType(event.target.value)}>
@@ -330,5 +370,20 @@ function SupplierForm({ supplier, typeId, types, busy, error, onCancel, onSubmit
         <button type="button" className="btn btn-ghost" onClick={onCancel}>ביטול</button>
       </div>
     </form>
+  )
+}
+
+/** "בסיס 2,500 · חופה 3,200 · מלא 4,000" with the chosen package in bold. */
+function PackageSummary({ supplier }: { supplier: Supplier }) {
+  const offered = MAKEUP_PACKAGES.filter((item) => supplier.packages[item.id] > 0)
+  if (offered.length === 0) return null
+  return (
+    <span className="package-summary">
+      {offered.map((item, index) => (
+        <span key={item.id} className={item.id === supplier.package ? 'is-chosen' : undefined}>
+          {index > 0 ? ' · ' : ''}{item.label} {formatShekels(supplier.packages[item.id])}
+        </span>
+      ))}
+    </span>
   )
 }

@@ -16,11 +16,47 @@ export interface SupplierType {
   label: string
 }
 
+/** Supplier types every wedding has; they cannot be renamed or deleted. */
+export const BUILT_IN_SUPPLIER_TYPES: readonly SupplierType[] = [{ id: 'makeup', label: 'איפור ושיער' }]
+
+export const MAKEUP_TYPE = 'makeup'
+
+/** Makeup and hair offers come in three packages. */
+export const MAKEUP_PACKAGES = [
+  { id: 'base', label: 'מחיר בסיס' },
+  { id: 'chuppah', label: 'ליווי עד החופה' },
+  { id: 'full', label: 'ליווי מלא' },
+] as const
+
+export type MakeupPackageId = (typeof MAKEUP_PACKAGES)[number]['id']
+
+/** Package prices in agorot; 0 means the offer has no such package. */
+export type PackagePrices = Record<MakeupPackageId, number>
+
+export const NO_PACKAGES: PackagePrices = { base: 0, chuppah: 0, full: 0 }
+
+/** The built-in types first, then the couple's own. */
+export function allSupplierTypes(stored: readonly SupplierType[]): SupplierType[] {
+  return [...BUILT_IN_SUPPLIER_TYPES, ...stored.filter((type) => !BUILT_IN_SUPPLIER_TYPES.some((builtIn) => builtIn.id === type.id))]
+}
+
+export function isPackage(value: unknown): value is MakeupPackageId {
+  return MAKEUP_PACKAGES.some((item) => item.id === value)
+}
+
+export function packageLabel(id: MakeupPackageId): string {
+  return MAKEUP_PACKAGES.find((item) => item.id === id)?.label ?? 'מחיר בסיס'
+}
+
 export interface SupplierDraft {
   name: string
   typeId: string
-  /** Quoted price in agorot; 0 when there is no quote yet. */
+  /** Quoted price in agorot; 0 when there is no quote yet. For makeup, the price of the chosen package. */
   price: number
+  /** Makeup and hair only: the offer's price for each package. */
+  packages: PackagePrices
+  /** Makeup and hair only: the package the couple is going with. */
+  package: MakeupPackageId
   status: SupplierStatusId
   phone: string
   notes: string
@@ -83,8 +119,12 @@ export function normalizeSupplier(input: SupplierDraft): SupplierDraft {
   if (!isSupplierStatus(input.status)) errors.push('supplier-status')
   if (phone.length > 40) errors.push('phone-length')
   if (notes.length > 2000) errors.push('notes-length')
-  if (errors.length > 0) throw new ValidationError(errors)
-  return { name, typeId: input.typeId, price: input.price, status: input.status, phone, notes }
+  const makeup = input.typeId === MAKEUP_TYPE
+  const packages = makeup ? { ...NO_PACKAGES, ...input.packages } : { ...NO_PACKAGES }
+  if (makeup && Object.values(packages).some((value) => !Number.isInteger(value) || value < 0 || value > 1_000_000_000)) errors.push('supplier-price')
+  const chosen = makeup && isPackage(input.package) ? input.package : 'base'
+  if (errors.length > 0) throw new ValidationError([...new Set(errors)])
+  return { name, typeId: input.typeId, price: makeup ? packages[chosen] : input.price, packages, package: chosen, status: input.status, phone, notes }
 }
 
 export function parseStoredSupplier(value: unknown): Supplier | null {
@@ -97,6 +137,8 @@ export function parseStoredSupplier(value: unknown): Supplier | null {
       name: text(record.name),
       typeId: text(record.typeId),
       price: typeof record.price === 'number' ? record.price : 0,
+      packages: storedPackages(record.packages),
+      package: isPackage(record.package) ? record.package : 'base',
       status: isSupplierStatus(record.status) ? record.status : 'want',
       phone: text(record.phone),
       notes: text(record.notes),
@@ -111,6 +153,12 @@ export function parseStoredSupplier(value: unknown): Supplier | null {
   } catch {
     return null
   }
+}
+
+function storedPackages(value: unknown): PackagePrices {
+  const record = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
+  const read = (field: unknown) => (typeof field === 'number' && Number.isInteger(field) && field >= 0 ? field : 0)
+  return { base: read(record.base), chuppah: read(record.chuppah), full: read(record.full) }
 }
 
 const ORDER: Record<SupplierStatusId, number> = { chosen: 0, liked: 1, scheduled: 2, want: 3, rejected: 4 }

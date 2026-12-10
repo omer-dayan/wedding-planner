@@ -1609,3 +1609,10 @@ input[type='color'] { background: transparent; padding: 4px; }
 .feed-loading { text-align: center; margin: 10px 0; }
 .post-color-task { background: linear-gradient(135deg, #3d7d84, #1d4a50); }
 .task-people { margin-top: 0; flex-wrap: wrap; }
+.package-prices { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.package-prices legend { color: var(--muted); padding: 0; margin-bottom: 4px; }
+.package-row { display: grid; grid-template-columns: 1fr 120px; align-items: center; gap: 10px; }
+.package-row span { font-size: 0.92rem; }
+.package-choice-label { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+.package-summary { font-size: 0.8rem; color: var(--muted); }
+.package-summary .is-chosen { color: var(--ink); font-weight: 700; }
