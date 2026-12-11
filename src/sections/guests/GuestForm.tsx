@@ -27,7 +27,8 @@ export function GuestForm({
   onDelete?: () => void
 }) {
   const adding = guest === null
-  const lockPlacement = adding || !canReclassify
+  // The couple and the owner choose the side and closeness, also when adding; other members add to their own side.
+  const lockPlacement = !canReclassify
   const [fullName, setFullName] = useState(guest?.fullName ?? '')
   const [phone, setPhone] = useState(guest?.phone ?? '')
   const [side, setSide] = useState<'groom' | 'bride'>(guest?.side === 'bride' ? 'bride' : placement.side)
