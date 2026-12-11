@@ -9,6 +9,8 @@ export interface BudgetSummary {
 export function budgetSummary(input: {
   /** The chosen venue's committed cost, or null when there is none yet. */
   venueAmount: number | null
+  /** Deposit recorded on the venue itself. */
+  venueDeposit?: number
   suppliers: readonly { price: number; deposit: number }[]
   expenses: readonly { amount: number; category: string }[]
 }): BudgetSummary {
@@ -17,6 +19,6 @@ export function budgetSummary(input: {
   const extra = input.expenses.filter((expense) => input.venueAmount === null || expense.category !== 'venue')
   return {
     expected: (input.venueAmount ?? 0) + sum(input.suppliers.map((supplier) => supplier.price)) + sum(extra.map((expense) => expense.amount)),
-    paid: sum(input.expenses.map((expense) => expense.amount)) + sum(input.suppliers.map((supplier) => supplier.deposit)),
+    paid: sum(input.expenses.map((expense) => expense.amount)) + sum(input.suppliers.map((supplier) => supplier.deposit)) + (input.venueDeposit ?? 0),
   }
 }

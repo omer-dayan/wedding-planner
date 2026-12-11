@@ -742,6 +742,7 @@ function VenueForm({
         answers: venue?.answers ?? {},
         offers: venue?.offers ?? [],
         chosenOfferId: venue?.chosenOfferId ?? '',
+        deposit: venue?.deposit ?? 0,
         imageUrl,
         lat: venue?.lat ?? null,
         lng: venue?.lng ?? null,

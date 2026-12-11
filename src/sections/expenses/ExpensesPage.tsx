@@ -69,7 +69,7 @@ export function ExpensesPage() {
   useEffect(() => app.venues.subscribe(setVenues), [app.venues])
   const venueLine = useMemo(() => committedVenue(venues, app.venueQuestions), [venues, app.venueQuestions])
   // Venue payments go towards the venue line, so with a chosen venue they are not added again.
-  const venuePaid = expenseTotal(ordered.filter((expense) => expense.category === 'venue'))
+  const venuePaid = expenseTotal(ordered.filter((expense) => expense.category === 'venue')) + (venueLine?.venue.deposit ?? 0)
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   useEffect(() => app.suppliers.subscribe(setSuppliers), [app.suppliers])
   // Every chosen supplier is a committed cost, shown as a fixed line and added to the total.
@@ -78,7 +78,18 @@ export function ExpensesPage() {
     [suppliers],
   )
   const typeLabel = (typeId: string) => allSupplierTypes(app.supplierTypes).find((type) => type.id === typeId)?.label ?? 'ספק'
-  const summary = budgetSummary({ venueAmount: venueLine?.amount ?? null, suppliers: chosenSuppliers, expenses: ordered })
+  const summary = budgetSummary({ venueAmount: venueLine?.amount ?? null, venueDeposit: venueLine?.venue.deposit ?? 0, suppliers: chosenSuppliers, expenses: ordered })
+
+  async function saveVenueDeposit(venue: Venue, value: string) {
+    const deposit = value.trim() === '' ? 0 : Math.round(Number(value.replace(/[,₪\s]/g, '')) * 100)
+    if (!Number.isFinite(deposit) || deposit === venue.deposit) return
+    setError(null)
+    try {
+      await app.venues.update(venue.id, { ...venue, deposit })
+    } catch (failure) {
+      setError(messageFrom(failure))
+    }
+  }
 
   async function saveDeposit(supplier: Supplier, value: string) {
     const deposit = value.trim() === '' ? 0 : Math.round(Number(value.replace(/[,₪\s]/g, '')) * 100)
@@ -156,6 +167,18 @@ export function ExpensesPage() {
                     {!venueLine.offerLabel ? 'בחרו בעמוד האולמות איזו הצעה סגרתם.' : venueLine.guests === 0 ? 'בהצעה אין מינימום אורחים, אז אין עדיין סכום התחייבות.' : 'להצעה אין עדיין מחיר לראש.'}
                   </p>
                 )}
+                <label className="deposit-field">
+                  <span>שילמנו מקדמה (₪)</span>
+                  <input
+                    key={`venue:${venueLine.venue.deposit}`}
+                    defaultValue={venueLine.venue.deposit ? String(venueLine.venue.deposit / 100) : ''}
+                    inputMode="decimal"
+                    placeholder="0"
+                    disabled={!manage}
+                    onBlur={(event) => void saveVenueDeposit(venueLine.venue, event.target.value)}
+                    onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
+                  />
+                </label>
                 {venueLine.amount !== null && venuePaid > 0 && (
                   <p className="cell-note">שולם {formatShekels(venuePaid)} · נשאר {formatShekels(Math.max(0, venueLine.amount - venuePaid))}</p>
                 )}

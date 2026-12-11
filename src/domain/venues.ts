@@ -67,6 +67,8 @@ export interface VenueDraft {
   offers: VenueOffer[]
   /** The offer the couple took, once the venue is chosen. Empty otherwise. */
   chosenOfferId: string
+  /** Deposit paid to the venue so far, in agorot. */
+  deposit: number
   imageUrl: string
   lat: number | null
   lng: number | null
@@ -223,6 +225,7 @@ export function normalizeVenue(input: VenueDraft): VenueDraft {
     tiktokUrls,
     answers: offers[0]?.answers ?? sanitizeAnswers(input.answers),
     offers,
+    deposit: Number.isInteger(input.deposit) && input.deposit >= 0 && input.deposit <= 1_000_000_000 ? input.deposit : 0,
     chosenOfferId: input.status === 'chosen' && offers.some((offer) => offer.id === input.chosenOfferId) ? input.chosenOfferId : '',
     imageUrl,
     lat,
@@ -312,6 +315,7 @@ export function parseStoredVenue(value: unknown): Venue | null {
       answers: sanitizeAnswers(record.answers),
       offers: Array.isArray(record.offers) ? record.offers as VenueOffer[] : [],
       chosenOfferId: typeof record.chosenOfferId === 'string' ? record.chosenOfferId : '',
+      deposit: typeof record.deposit === 'number' ? record.deposit : 0,
       imageUrl: typeof record.imageUrl === 'string' ? record.imageUrl : '',
       lat: typeof record.lat === 'number' ? record.lat : null,
       lng: typeof record.lng === 'number' ? record.lng : null,

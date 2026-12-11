@@ -10,6 +10,7 @@ describe('budget summary', () => {
     })
     expect(summary.expected).toBe(14_600_000 + 750_000 + 350_000 + 300_000)
     expect(summary.paid).toBe(2_000_000 + 300_000 + 200_000)
+    expect(budgetSummary({ venueAmount: 1_000_000, venueDeposit: 250_000, suppliers: [], expenses: [] }).paid).toBe(250_000)
   })
 
   it('counts venue payments as expected spending while no venue is committed', () => {
