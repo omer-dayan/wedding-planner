@@ -43,7 +43,7 @@ import { simulationSpec, type SimulationRepository } from './simulationRepositor
 import { supplierSpec, type SupplierRepository } from './supplierRepository.ts'
 import { parseStoredSupplier } from '../domain/suppliers.ts'
 import { parseStoredTask } from '../domain/tasks.ts'
-import { taskSpec, type TaskRepository } from './taskRepository.ts'
+import { createTaskRepository, type TaskRepository } from './taskRepository.ts'
 import { ideaSpec, type IdeaRepository } from './ideaRepository.ts'
 import { parseStoredIdea } from '../domain/ideas.ts'
 import type { ExpenseRepository } from './expenseRepository.ts'
@@ -112,7 +112,7 @@ export function createFirebaseServices(config: FirebaseWebConfig): FirebaseServi
     createExpenseRepository: (weddingId, logger) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/expenses`, parseStoredExpense, logger), expenseSpec),
     createSimulationRepository: (weddingId) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/simulations`, parseStoredSimulation), simulationSpec),
     createSupplierRepository: (weddingId) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/suppliers`, parseStoredSupplier), supplierSpec),
-    createTaskRepository: (weddingId, logger) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/tasks`, parseStoredTask, logger), taskSpec),
+    createTaskRepository: (weddingId, logger) => createTaskRepository(firestoreStore(db, `weddings/${weddingId}/tasks`, parseStoredTask, logger)),
     createIdeaRepository: (weddingId) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/ideas`, parseStoredIdea), ideaSpec),
     createActivityRepository: (weddingId, actor, seesEverything) => createFirestoreActivityRepository(db, weddingId, actor, seesEverything),
     createActivityCommentRepository: (weddingId, actor) => createFirestoreActivityCommentRepository(db, weddingId, actor),

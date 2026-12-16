@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useAppServices } from '../../app/useAppServices.ts'
 import { formatDateHe } from '../../domain/blockedDates.ts'
@@ -9,8 +9,11 @@ interface TaskMember {
   label: string
 }
 import {
+  applyVisibleOrder,
   compareTasks,
   isUnsavedBuiltIn,
+  orderForNewTask,
+  taskOrderAt,
   withBuiltInTasks,
   monthsBeforeLabel,
   normalizeTask,
@@ -28,6 +31,8 @@ import { messageFrom } from '../../ui/messageFrom.ts'
 import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
 import { useAction } from '../../ui/useAction.ts'
 import { IdeasBoard } from './IdeasBoard.tsx'
+import { UrgentBadge, UrgentIcon } from './UrgentMark.tsx'
+import { useTaskDrag } from './useTaskDrag.ts'
 
 type Filter = TaskStatusId | 'all'
 
@@ -42,11 +47,19 @@ export function TasksPage() {
   const [picking, setPicking] = useState<string | null>(null)
   const [openBuiltIn, setOpenBuiltIn] = useState<string | null>(null)
   const { busy, error, run } = useAction()
+  const [pendingOrder, setPendingOrder] = useState<ReadonlyMap<string, number> | null>(null)
+  const tasksRef = useRef<Task[] | null>(null)
+  const pendingRef = useRef<ReadonlyMap<string, number> | null>(null)
 
   useEffect(() => app.tasks.subscribe(
     (next) => {
+      tasksRef.current = next
       setTasks(next)
       setLoadError(null)
+      if (pendingRef.current && pendingOrderSettled(next, pendingRef.current)) {
+        pendingRef.current = null
+        setPendingOrder(null)
+      }
     },
     (failure) => setLoadError(messageFrom(failure)),
   ), [app.tasks])
@@ -54,9 +67,10 @@ export function TasksPage() {
 
   const weddingDate = chosenWeddingDate(venues) || app.weddingDate
   const today = new Date().toISOString().slice(0, 10)
+  const ranked = useMemo(() => withPendingOrder(tasks ?? [], pendingOrder), [tasks, pendingOrder])
   const visible = useMemo(
-    () => withBuiltInTasks(tasks ?? []).filter((task) => filter === 'all' || task.status === filter).sort(compareTasks),
-    [tasks, filter],
+    () => ranked.filter((task) => filter === 'all' || task.status === filter),
+    [ranked, filter],
   )
   // Members besides the couple, who only see the updates of tasks they are on.
   const members = useMemo<TaskMember[]>(() => {
@@ -84,18 +98,38 @@ export function TasksPage() {
 
   async function changeStatus(task: Task, status: TaskStatusId) {
     setPicking(null)
-    if (status !== task.status) await run(() => persist(task, { ...task, status }))
+    if (busy || status === task.status) return
+    await run(() => persist(task, { ...task, status }))
   }
 
   async function save(draft: TaskDraft) {
     const ok = await run(async () => {
       if (editing && editing !== 'new') await persist(editing, draft)
-      else await app.tasks.create(draft, app.user?.email ?? '')
+      else {
+        const order = orderForNewTask(withPendingOrder(tasksRef.current ?? [], pendingRef.current))
+        await app.tasks.create({ ...draft, order }, app.user?.email ?? '')
+      }
     })
     if (ok) setEditing(null)
   }
 
-  const builtInTask = openBuiltIn ? withBuiltInTasks(tasks ?? []).find((task) => task.builtIn === openBuiltIn) : undefined
+  async function commitOrder(nextVisible: readonly Task[]) {
+    const all = withPendingOrder(tasksRef.current ?? [], pendingRef.current)
+    const merged = applyVisibleOrder(all, nextVisible)
+    if (merged.every((task, index) => task.id === all[index]?.id)) return
+    const ranks = new Map(merged.map((task, index) => [task.id, taskOrderAt(index)]))
+    pendingRef.current = ranks
+    setPendingOrder(ranks)
+    const ok = await run(() => app.tasks.saveOrder(merged, app.user?.email ?? ''))
+    if (!ok) {
+      pendingRef.current = null
+      setPendingOrder(null)
+    }
+  }
+
+  const drag = useTaskDrag(visible, (next) => { void commitOrder(next) }, !busy && editing === null && deleting === null)
+
+  const builtInTask = openBuiltIn ? ranked.find((task) => task.builtIn === openBuiltIn) : undefined
   if (builtInTask) {
     return (
       <section className="page">
@@ -134,6 +168,7 @@ export function TasksPage() {
           </button>
         ))}
       </div>
+      {visible.length > 1 && <p className="hint task-order-hint">גררו את הידית כדי לסדר לפי חשיבות. למעלה — חשוב יותר.</p>}
 
       {tasks === null ? (
         <p className="hint">טוען משימות…</p>
@@ -143,14 +178,32 @@ export function TasksPage() {
           {tasks.length === 0 && <p>הוסיפו משימה, למשל לבחור דיג׳יי חודש לפני החתונה.</p>}
         </div>
       ) : (
-        <ul className="task-list">
-          {visible.map((task) => {
+        <ul className={drag.sorting ? 'task-list is-sorting' : 'task-list'} ref={drag.attachList}>
+          {drag.shown.map((task) => {
             const due = taskDueDate(task.monthsBefore, weddingDate)
             const late = due !== '' && due < today && task.status !== 'done'
+            const handle = drag.bindHandle(task.id)
             return (
-              <li key={task.id} className={`task-card task-${task.status}`}>
+              <li key={task.id} data-task-id={task.id} className={`task-card task-${task.status}${drag.activeId === task.id ? ' is-dragging' : ''}`} style={drag.itemStyle(task.id)}>
+                <button
+                  type="button"
+                  className="task-handle"
+                  aria-label={`גרירה לשינוי חשיבות: ${task.title}`}
+                  aria-grabbed={drag.activeId === task.id}
+                  {...handle}
+                  onPointerDown={(event) => {
+                    setPicking(null)
+                    handle.onPointerDown(event)
+                  }}
+                >
+                  <DragGrip />
+                </button>
                 <button type="button" className="task-open" onClick={() => (task.builtIn ? setOpenBuiltIn(task.builtIn) : setEditing(task))}>
-                  <strong>{task.title}{task.builtIn && <span className="mini-chip task-builtin">רעיונות</span>}</strong>
+                  <strong>
+                    {task.urgent && <UrgentBadge />}
+                    <span className="task-title">{task.title}</span>
+                    {task.builtIn && <span className="mini-chip task-builtin">רעיונות</span>}
+                  </strong>
                   {task.description && <span className="task-description">{task.description}</span>}
                   <span className="task-meta">
                     {task.monthsBefore !== null && (
@@ -236,6 +289,7 @@ function TaskForm({ task, weddingDate, assignees, members, busy, error, onCancel
   const [assignee, setAssignee] = useState(task?.assignee ?? '')
   const [months, setMonths] = useState(task?.monthsBefore != null ? String(task.monthsBefore) : '')
   const [people, setPeople] = useState<string[]>(task?.people ?? [])
+  const [urgent, setUrgent] = useState(task?.urgent ?? false)
   const [formError, setFormError] = useState<string | null>(null)
   const monthsBefore = months.trim() === '' ? null : Number(months)
   const due = monthsBefore !== null && Number.isInteger(monthsBefore) ? taskDueDate(monthsBefore, weddingDate) : ''
@@ -244,7 +298,7 @@ function TaskForm({ task, weddingDate, assignees, members, busy, error, onCancel
     event.preventDefault()
     try {
       setFormError(null)
-      await onSubmit(normalizeTask({ title, description, notes, status, assignee, monthsBefore, people, builtIn: task?.builtIn ?? '' }))
+      await onSubmit(normalizeTask({ title, description, notes, status, assignee, monthsBefore, people, builtIn: task?.builtIn ?? '', order: task?.order ?? null, urgent }))
     } catch (failure) {
       setFormError(messageFrom(failure))
     }
@@ -301,6 +355,16 @@ function TaskForm({ task, weddingDate, assignees, members, busy, error, onCancel
           ))}
         </div>
       </div>
+      <div className="field">
+        <span>דחיפות</span>
+        <div>
+          <button type="button" className={urgent ? 'chip chip-on chip-urgent' : 'chip'} aria-pressed={urgent} onClick={() => setUrgent((value) => !value)}>
+            <UrgentIcon />
+            דחוף
+          </button>
+        </div>
+        <span className="hint">משימה דחופה מסומנת ברשימה כדי שתראו אותה מיד.</span>
+      </div>
       <label className="field">
         <span>הערות</span>
         <textarea value={notes} rows={3} onChange={(event) => setNotes(event.target.value)} />
@@ -311,6 +375,36 @@ function TaskForm({ task, weddingDate, assignees, members, busy, error, onCancel
         <button type="button" className="btn btn-ghost" onClick={onCancel}>ביטול</button>
       </div>
     </form>
+  )
+}
+
+function pendingOrderSettled(tasks: readonly Task[], pending: ReadonlyMap<string, number>): boolean {
+  return [...pending].every(([id, order]) => {
+    if (id.startsWith('builtin-')) {
+      const builtIn = id.slice('builtin-'.length)
+      return tasks.some((task) => task.builtIn === builtIn && task.order === order)
+    }
+    return tasks.some((task) => task.id === id && task.order === order)
+  })
+}
+
+function withPendingOrder(stored: readonly Task[], pending: ReadonlyMap<string, number> | null): Task[] {
+  return withBuiltInTasks(stored).map((task) => {
+    const order = pending?.get(task.id)
+    return order === undefined ? task : { ...task, order }
+  }).sort(compareTasks)
+}
+
+function DragGrip() {
+  return (
+    <svg className="task-grip" width="18" height="22" viewBox="0 0 18 22" aria-hidden="true" focusable="false">
+      <circle cx="5" cy="4" r="1.6" />
+      <circle cx="13" cy="4" r="1.6" />
+      <circle cx="5" cy="11" r="1.6" />
+      <circle cx="13" cy="11" r="1.6" />
+      <circle cx="5" cy="18" r="1.6" />
+      <circle cx="13" cy="18" r="1.6" />
+    </svg>
   )
 }
 

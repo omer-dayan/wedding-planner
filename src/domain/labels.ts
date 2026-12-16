@@ -46,6 +46,7 @@ const ERROR_TEXT: Record<string, string> = {
   'task-assignee': 'שם האחראי ארוך מדי.',
   'task-status': 'הסטטוס אינו תקין.',
   'task-months': 'מועד היעד צריך להיות מספר שלם של חודשים, בין 0 ל־36.',
+  'task-order': 'סדר החשיבות אינו תקין.',
   'budget-target': 'התקציב צריך להיות סכום בשקלים, אפס או יותר.',
   'supplier-name': 'יש לתת לספק שם.',
   'supplier-type': 'סוג הספק אינו תקין.',

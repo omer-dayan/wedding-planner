@@ -236,7 +236,7 @@ service cloud.firestore {
     }
 
     function validTask(data) {
-      return data.keys().hasOnly(['title', 'description', 'notes', 'status', 'assignee', 'monthsBefore', 'people', 'builtIn', 'addedByEmail', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['title', 'description', 'notes', 'status', 'assignee', 'monthsBefore', 'people', 'builtIn', 'order', 'urgent', 'addedByEmail', 'createdAt', 'updatedAt'])
         && data.title is string && data.title.size() > 0 && data.title.size() <= 160
         && data.description is string && data.description.size() <= 2000
         && data.notes is string && data.notes.size() <= 2000
@@ -244,6 +244,8 @@ service cloud.firestore {
         && data.assignee is string && data.assignee.size() <= 120
         && (!data.keys().hasAny(['people']) || (data.people is list && data.people.size() <= 20))
         && (!data.keys().hasAny(['builtIn']) || data.builtIn in ['', 'save-the-date'])
+        && (!data.keys().hasAny(['order']) || data.order == null || (data.order is int && data.order >= -1000000 && data.order <= 1000000))
+        && (!data.keys().hasAny(['urgent']) || data.urgent is bool)
         && (data.monthsBefore == null || (data.monthsBefore is int && data.monthsBefore >= 0 && data.monthsBefore <= 36))
         && data.addedByEmail is string && data.addedByEmail.size() < 200
         && data.createdAt is string

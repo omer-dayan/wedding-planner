@@ -5,6 +5,7 @@ import { formatDateHe } from '../../domain/blockedDates.ts'
 import type { Idea } from '../../domain/ideas.ts'
 import { ideaAddedInput } from '../../domain/activity.ts'
 import { monthsBeforeLabel, TASK_STATUSES, taskDueDate, type Task, type TaskStatusId } from '../../domain/tasks.ts'
+import { UrgentBadge } from './UrgentMark.tsx'
 import { compressCanvas, compressImageFile } from '../../ui/compressImage.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { messageFrom } from '../../ui/messageFrom.ts'
@@ -54,7 +55,7 @@ export function IdeasBoard({ task, weddingDate, onBack, onEdit, onStatus }: {
       <button type="button" className="btn btn-ghost btn-small sim-back" onClick={onBack}>→ כל המשימות</button>
       <header className="page-header">
         <div>
-          <h1>{task.title}</h1>
+          <h1>{task.title}{task.urgent && <> <UrgentBadge /></>}</h1>
           <p>
             {task.monthsBefore !== null ? monthsBeforeLabel(task.monthsBefore) : 'בלי תאריך יעד'}
             {due ? ` · עד ${formatDateHe(due)}` : ''}
