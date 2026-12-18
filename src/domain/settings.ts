@@ -5,6 +5,7 @@ import { normalizeGuestCategories, readGuestCategories } from './guestCategories
 import { normalizeWeddingDate } from './members.ts'
 import { readPalette } from './palette.ts'
 import { normalizeVenueQuestions, readVenueQuestions } from './venueQuestions.ts'
+import { normalizeSongFamilies, readSongFamilies } from './songFamilies.ts'
 import { normalizeSupplierTypes, readSupplierTypes } from './suppliers.ts'
 
 /** The budget the couple set for themselves, in agorot; 0 when not set. */
@@ -27,6 +28,7 @@ export const SETTINGS = {
   palette: { read: readPalette, normalize: readPalette },
   supplierTypes: { read: readSupplierTypes, normalize: normalizeSupplierTypes },
   budgetTarget: { read: readBudgetTarget, normalize: normalizeBudgetTarget },
+  songFamilies: { read: readSongFamilies, normalize: normalizeSongFamilies },
 }
 
 export type SettingKey = keyof typeof SETTINGS
@@ -57,5 +59,6 @@ export function settingSetters(save: SaveSetting | null) {
     onSetPalette: setter('palette'),
     onSetSupplierTypes: setter('supplierTypes'),
     onSetBudgetTarget: setter('budgetTarget'),
+    onSetSongFamilies: setter('songFamilies'),
   }
 }

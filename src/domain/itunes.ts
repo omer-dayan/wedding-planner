@@ -7,6 +7,8 @@ export interface ItunesSong {
   collectionName: string
   artworkUrl100: string
   previewUrl: string
+  /** Track length from iTunes, in milliseconds. 0 when the result did not include one. */
+  trackTimeMillis: number
 }
 
 export async function lookupItunesSong(title: string, artist: string, fetchImpl: typeof fetch = fetch): Promise<ItunesSong | null> {
@@ -50,5 +52,6 @@ function toSong(value: unknown): ItunesSong[] {
     collectionName: typeof record.collectionName === 'string' ? record.collectionName : '',
     artworkUrl100: typeof record.artworkUrl100 === 'string' ? record.artworkUrl100 : '',
     previewUrl: typeof record.previewUrl === 'string' ? record.previewUrl : '',
+    trackTimeMillis: typeof record.trackTimeMillis === 'number' && record.trackTimeMillis > 0 ? record.trackTimeMillis : 0,
   }]
 }

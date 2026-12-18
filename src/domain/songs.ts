@@ -3,6 +3,7 @@ import type { WeddingRoleId } from './roles.ts'
 import { isWeddingRole } from './roles.ts'
 import type { RoleAssignment } from './roles.ts'
 import { isCoupleOrOwner } from './roles.ts'
+import { isSongFamilyId, readDurationSeconds } from './songFamilies.ts'
 
 export const SONG_MOMENTS = [
   { id: 'reception', label: 'קבלת פנים' },
@@ -22,6 +23,10 @@ export interface SongDraft {
   artworkUrl: string
   previewUrl: string
   moment: SongMomentId | null
+  /** Id of a song family, or null when the track is still unassigned. */
+  familyId: string | null
+  /** Track length in seconds, or null when it has not been filled in yet. */
+  durationSeconds: number | null
   notes: string
 }
 
@@ -53,6 +58,16 @@ export function normalizeSong(input: SongDraft): SongDraft {
   if (artist.length > 200) errors.push('artist-length')
   if (notes.length > 2000) errors.push('notes-length')
   if (input.moment !== null && !isSongMoment(input.moment)) errors.push('moment')
+  let familyId: string | null = null
+  if (input.familyId !== null && input.familyId !== '') {
+    if (!isSongFamilyId(input.familyId)) errors.push('family')
+    else familyId = input.familyId
+  }
+  let durationSeconds: number | null = null
+  if (input.durationSeconds !== null) {
+    durationSeconds = readDurationSeconds(input.durationSeconds)
+    if (durationSeconds === null) errors.push('duration')
+  }
   let url = ''
   let artworkUrl = ''
   let previewUrl = ''
@@ -64,7 +79,7 @@ export function normalizeSong(input: SongDraft): SongDraft {
     errors.push('invalid-url')
   }
   if (errors.length > 0) throw new ValidationError(errors)
-  return { title, artist, url, artworkUrl, previewUrl, moment: input.moment, notes }
+  return { title, artist, url, artworkUrl, previewUrl, moment: input.moment, familyId, durationSeconds, notes }
 }
 
 function normalizeOptionalHttps(value: string): string {
@@ -102,6 +117,8 @@ export function parseStoredSong(value: unknown): Song | null {
       artworkUrl: typeof record.artworkUrl === 'string' ? record.artworkUrl : '',
       previewUrl: typeof record.previewUrl === 'string' ? record.previewUrl : '',
       moment: isSongMoment(record.moment) ? record.moment : null,
+      familyId: isSongFamilyId(record.familyId) ? record.familyId : null,
+      durationSeconds: readDurationSeconds(record.durationSeconds),
       notes: typeof record.notes === 'string' ? record.notes : '',
     })
   } catch {

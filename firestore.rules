@@ -63,7 +63,7 @@ service cloud.firestore {
     }
 
     function validWedding(data) {
-      return data.keys().hasOnly(['name', 'ownerEmail', 'memberEmails', 'memberRoles', 'weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'supplierTypes', 'budgetTarget', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'ownerEmail', 'memberEmails', 'memberRoles', 'weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'supplierTypes', 'songFamilies', 'budgetTarget', 'createdAt', 'updatedAt'])
         && data.keys().hasAll(['name', 'ownerEmail', 'memberEmails', 'createdAt', 'updatedAt'])
         && data.name is string
         && data.name.size() > 0
@@ -84,6 +84,7 @@ service cloud.firestore {
         && (!data.keys().hasAny(['blockedDates']) || validBlockedDates(data.blockedDates))
         && (!data.keys().hasAny(['budgetTarget']) || (data.budgetTarget is int && data.budgetTarget >= 0))
         && (!data.keys().hasAny(['supplierTypes']) || (data.supplierTypes is list && data.supplierTypes.size() <= 40))
+        && (!data.keys().hasAny(['songFamilies']) || validSongFamilies(data.songFamilies))
         && (!data.keys().hasAny(['palette']) || validPalette(data.palette));
     }
 
@@ -101,6 +102,10 @@ service cloud.firestore {
 
     function validPalette(value) {
       return value == null || (value is map && value.size() <= 2);
+    }
+
+    function validSongFamilies(list) {
+      return list is list && list.size() <= 24;
     }
 
     function validQuestions(list) {
@@ -267,6 +272,7 @@ service cloud.firestore {
     function validSong(data) {
       return data.keys().hasOnly([
           'title', 'artist', 'url', 'moment', 'notes', 'artworkUrl', 'previewUrl',
+          'familyId', 'durationSeconds',
           'addedByEmail', 'addedByName', 'addedByRole', 'createdAt', 'updatedAt'
         ])
         && data.title is string
@@ -282,6 +288,8 @@ service cloud.firestore {
         && data.notes.size() < 4000
         && (!data.keys().hasAny(['artworkUrl']) || (data.artworkUrl is string && data.artworkUrl.size() < 500 && (data.artworkUrl == '' || data.artworkUrl.matches('https://.+'))))
         && (!data.keys().hasAny(['previewUrl']) || (data.previewUrl is string && data.previewUrl.size() < 500 && (data.previewUrl == '' || data.previewUrl.matches('https://.+'))))
+        && (!data.keys().hasAny(['familyId']) || data.familyId == null || (data.familyId is string && data.familyId.size() > 0 && data.familyId.size() <= 80 && data.familyId.matches('^[A-Za-z0-9_-]+$')))
+        && (!data.keys().hasAny(['durationSeconds']) || data.durationSeconds == null || (data.durationSeconds is int && data.durationSeconds >= 1 && data.durationSeconds <= 10800))
         && data.addedByEmail is string
         && data.addedByEmail.size() > 0
         && data.addedByEmail.size() < 200
@@ -436,6 +444,11 @@ service cloud.firestore {
           )
           || (
             canModerate(weddingId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['songFamilies', 'updatedAt'])
+            && validSongFamilies(request.resource.data.songFamilies)
+          )
+          || (
+            canModerate(weddingId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['palette', 'updatedAt'])
             && validPalette(request.resource.data.palette)
           )
@@ -448,7 +461,7 @@ service cloud.firestore {
               )
               || (
                 canModerate(weddingId)
-                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'supplierTypes', 'budgetTarget', 'updatedAt'])
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'supplierTypes', 'songFamilies', 'budgetTarget', 'updatedAt'])
               )
             )
           )
