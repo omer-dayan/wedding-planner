@@ -19,7 +19,24 @@
     <title>תכנון חתונה</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app starts, so the first screen matches the home-screen icon. -->
+      <div style="min-height:100vh;display:grid;place-items:center;background:#15201b;color:#d8c49b;font-family:Rubik,Carlito,sans-serif">
+        <div style="display:grid;justify-items:center;gap:14px">
+          <svg width="112" height="112" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="36" cy="58" r="20" stroke="currentColor" stroke-width="2.6"/>
+            <circle cx="56" cy="58" r="20" stroke="currentColor" stroke-width="2.6"/>
+            <path d="M36 38 L32.5 33.5 L36 28 L39.5 33.5 Z" fill="currentColor"/>
+            <path d="M76 58 H82 V68" stroke="currentColor" stroke-width="1.6"/>
+            <circle cx="82" cy="70.5" r="2.2" fill="currentColor"/>
+            <circle cx="70.1" cy="72.1" r="2" fill="currentColor"/>
+            <circle cx="70.1" cy="43.9" r="2" fill="currentColor"/>
+            <circle cx="56" cy="78" r="2" fill="currentColor"/>
+          </svg>
+          <p style="margin:0;letter-spacing:0.18em;font-size:15px;font-weight:300">תכנון חתונה</p>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
