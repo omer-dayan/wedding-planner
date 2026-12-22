@@ -63,7 +63,7 @@ service cloud.firestore {
     }
 
     function validWedding(data) {
-      return data.keys().hasOnly(['name', 'ownerEmail', 'memberEmails', 'memberRoles', 'weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'supplierTypes', 'songFamilies', 'budgetTarget', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'ownerEmail', 'memberEmails', 'memberRoles', 'weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'supplierTypes', 'songFamilies', 'budgetTarget', 'widgetKeys', 'createdAt', 'updatedAt'])
         && data.keys().hasAll(['name', 'ownerEmail', 'memberEmails', 'createdAt', 'updatedAt'])
         && data.name is string
         && data.name.size() > 0
@@ -85,7 +85,22 @@ service cloud.firestore {
         && (!data.keys().hasAny(['budgetTarget']) || (data.budgetTarget is int && data.budgetTarget >= 0))
         && (!data.keys().hasAny(['supplierTypes']) || (data.supplierTypes is list && data.supplierTypes.size() <= 40))
         && (!data.keys().hasAny(['songFamilies']) || validSongFamilies(data.songFamilies))
+        && (!data.keys().hasAny(['widgetKeys']) || validWidgetKeys(data.widgetKeys))
         && (!data.keys().hasAny(['palette']) || validPalette(data.palette));
+    }
+
+    function validWidgetKeys(list) {
+      return list is list && list.size() <= 5;
+    }
+
+    // Ciphertext only: the fields are base64url and the widget's private key is needed to open them.
+    function validWidgetFeed(data) {
+      return data.keys().hasOnly(['weddingId', 'epk', 'iv', 'data'])
+        && data.keys().hasAll(['weddingId', 'epk', 'iv', 'data'])
+        && data.weddingId is string
+        && data.epk is string && data.epk.matches('^[A-Za-z0-9_-]{43}$')
+        && data.iv is string && data.iv.matches('^[A-Za-z0-9_-]{16}$')
+        && data.data is string && data.data.size() <= 20000 && data.data.matches('^[A-Za-z0-9_-]+$');
     }
 
     function validGuestCategories(list) {
@@ -403,6 +418,24 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    // An encrypted summary for one Home Screen widget, stored under that widget's public key.
+    // Anyone with the exact address can fetch the ciphertext, because a widget cannot sign in.
+    // Nobody can list the addresses, and only the couple can write, for a key they approved.
+    match /widgetFeeds/{widgetKey} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if validWidgetFeed(request.resource.data)
+        && isMember(request.resource.data.weddingId)
+        && canModerate(request.resource.data.weddingId)
+        && widgetKey in weddingData(request.resource.data.weddingId).widgetKeys;
+      allow update: if validWidgetFeed(request.resource.data)
+        && request.resource.data.weddingId == resource.data.weddingId
+        && isMember(resource.data.weddingId)
+        && canModerate(resource.data.weddingId)
+        && widgetKey in weddingData(resource.data.weddingId).widgetKeys;
+      allow delete: if isMember(resource.data.weddingId) && canModerate(resource.data.weddingId);
+    }
+
     match /weddings/{weddingId} {
       allow read: if signedIn() && myEmail() in resource.data.memberEmails;
 
@@ -449,6 +482,11 @@ service cloud.firestore {
           )
           || (
             canModerate(weddingId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['widgetKeys', 'updatedAt'])
+            && validWidgetKeys(request.resource.data.widgetKeys)
+          )
+          || (
+            canModerate(weddingId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['palette', 'updatedAt'])
             && validPalette(request.resource.data.palette)
           )
@@ -461,7 +499,7 @@ service cloud.firestore {
               )
               || (
                 canModerate(weddingId)
-                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'supplierTypes', 'songFamilies', 'budgetTarget', 'updatedAt'])
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'supplierTypes', 'songFamilies', 'budgetTarget', 'widgetKeys', 'updatedAt'])
               )
             )
           )

@@ -19,6 +19,7 @@ import { AppShell } from '../layout/AppShell.tsx'
 import { mapAuthError, messageFrom } from '../ui/messageFrom.ts'
 import { Logo } from '../ui/Logo.tsx'
 import { Splash } from '../ui/Splash.tsx'
+import { WidgetPublisher } from './WidgetPublisher.tsx'
 import { AppServicesProvider, type AppServices, type SessionUser } from './context.tsx'
 
 const ACTIVE_WEDDING_KEY = 'wedding-planner.activeWeddingId'
@@ -206,6 +207,7 @@ function WeddingSession({
   const suppliers = useMemo(() => services.createSupplierRepository(wedding.id), [services, wedding.id])
   const tasks = useMemo(() => services.createTaskRepository(wedding.id, activity), [services, wedding.id, activity])
   const ideas = useMemo(() => services.createIdeaRepository(wedding.id), [services, wedding.id])
+  const widgetFeeds = useMemo(() => services.createWidgetFeeds(wedding.id), [services, wedding.id])
   const canEditDate = isCoupleOrOwner(wedding, user.email)
   const value: AppServices = {
     mode: 'cloud',
@@ -219,6 +221,7 @@ function WeddingSession({
     ideas,
     activity,
     activityComments,
+    widgetFeeds,
     user,
     wedding,
     weddings,
@@ -257,6 +260,7 @@ function WeddingSession({
 
   return (
     <AppServicesProvider value={value}>
+      <WidgetPublisher />
       <AppShell />
     </AppServicesProvider>
   )

@@ -10,6 +10,7 @@ import type { SimulationRepository } from '../data/simulationRepository.ts'
 import type { SupplierRepository } from '../data/supplierRepository.ts'
 import type { TaskRepository } from '../data/taskRepository.ts'
 import type { IdeaRepository } from '../data/ideaRepository.ts'
+import type { WidgetFeeds } from '../data/widgetFeed.ts'
 import type { Wedding } from '../domain/members.ts'
 import type { WeddingRoleId } from '../domain/roles.ts'
 import type { settingSetters, WeddingSettings } from '../domain/settings.ts'
@@ -32,6 +33,8 @@ export interface AppServices extends WeddingSettings, ReturnType<typeof settingS
   ideas: IdeaRepository
   activity: ActivityRepository
   activityComments: ActivityCommentRepository
+  /** Where encrypted widget summaries go. Null without the cloud. */
+  widgetFeeds: WidgetFeeds | null
   user: SessionUser | null
   wedding: Wedding | null
   weddings: readonly Wedding[]
