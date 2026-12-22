@@ -387,8 +387,9 @@ function FamilyDetail({
     .filter((song) => effectiveFamilyId(song, families) === share.id)
     .slice()
     .sort((left, right) => left.title.localeCompare(right.title, 'he'))
+  // Assigning offers only songs without a family, so a song is not pulled out of one it already has.
   const others = songs
-    .filter((song) => effectiveFamilyId(song, families) !== share.id)
+    .filter((song) => effectiveFamilyId(song, families) === UNASSIGNED_FAMILY_ID)
     .slice()
     .sort((left, right) => left.title.localeCompare(right.title, 'he'))
   const needle = query.trim().toLocaleLowerCase('he')
@@ -439,16 +440,15 @@ function FamilyDetail({
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="חיפוש שיר לשייך" aria-label="חיפוש שיר לשייך" />
           </label>
           {assignable.length === 0 ? (
-            <p className="hint">אין שירים נוספים לשייך.</p>
+            <p className="hint">{needle ? 'אין שיר בלי משפחה שמתאים לחיפוש.' : 'כל השירים כבר שויכו למשפחה.'}</p>
           ) : (
             <ul>
               {assignable.map((song) => {
-                const home = families.find((family) => family.id === song.familyId)
                 return (
                   <li key={song.id}>
                     <button type="button" disabled={!canEditSong(song)} onClick={() => void patch(song, { familyId: share.id })}>
                       <strong>{song.title}</strong>
-                      <span>{[song.artist, home?.name ?? UNASSIGNED_FAMILY_NAME, song.durationSeconds ? formatMusicDuration(song.durationSeconds) : 'בלי משך'].filter(Boolean).join(' · ')}</span>
+                      <span>{[song.artist, song.durationSeconds ? formatMusicDuration(song.durationSeconds) : 'בלי משך'].filter(Boolean).join(' · ')}</span>
                     </button>
                   </li>
                 )
