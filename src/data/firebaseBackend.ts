@@ -46,6 +46,7 @@ import { parseStoredSupplier } from '../domain/suppliers.ts'
 import { parseStoredTask } from '../domain/tasks.ts'
 import { createTaskRepository, type TaskRepository } from './taskRepository.ts'
 import { ideaSpec, type IdeaRepository } from './ideaRepository.ts'
+import { createFirestoreContractRepository, type ContractRepository } from './contractRepository.ts'
 import { parseStoredIdea } from '../domain/ideas.ts'
 import type { ExpenseRepository } from './expenseRepository.ts'
 import type { VenueRepository } from './venueRepository.ts'
@@ -86,6 +87,7 @@ export interface FirebaseServices {
   createSupplierRepository: (weddingId: string) => SupplierRepository
   createTaskRepository: (weddingId: string, logger?: ActivityLogger) => TaskRepository
   createIdeaRepository: (weddingId: string) => IdeaRepository
+  createContractRepository: (weddingId: string) => ContractRepository
   createActivityRepository: (weddingId: string, actor: () => ActivityActor, seesEverything?: () => boolean) => ActivityRepository
   createActivityCommentRepository: (weddingId: string, actor: () => ActivityActor) => ActivityCommentRepository
   createWidgetFeeds: (weddingId: string) => WidgetFeeds
@@ -117,6 +119,7 @@ export function createFirebaseServices(config: FirebaseWebConfig): FirebaseServi
     createSupplierRepository: (weddingId) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/suppliers`, parseStoredSupplier), supplierSpec),
     createTaskRepository: (weddingId, logger) => createTaskRepository(firestoreStore(db, `weddings/${weddingId}/tasks`, parseStoredTask, logger)),
     createIdeaRepository: (weddingId) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/ideas`, parseStoredIdea), ideaSpec),
+    createContractRepository: (weddingId) => createFirestoreContractRepository(db, weddingId),
     createActivityRepository: (weddingId, actor, seesEverything) => createFirestoreActivityRepository(db, weddingId, actor, seesEverything),
     createActivityCommentRepository: (weddingId, actor) => createFirestoreActivityCommentRepository(db, weddingId, actor),
     createWidgetFeeds: (weddingId) => ({

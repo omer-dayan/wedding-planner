@@ -48,6 +48,8 @@ const ERROR_TEXT: Record<string, string> = {
   'task-months': 'מועד היעד צריך להיות מספר שלם של חודשים, בין 0 ל־36.',
   'task-order': 'סדר החשיבות אינו תקין.',
   'budget-target': 'התקציב צריך להיות סכום בשקלים, אפס או יותר.',
+  'contract-too-large': 'הקובץ גדול מדי. אפשר להעלות חוזה עד 10MB.',
+  'contract-read': 'לא הצלחנו לקרוא את הקובץ.',
   'supplier-name': 'יש לתת לספק שם.',
   'supplier-type': 'סוג הספק אינו תקין.',
   'supplier-price': 'המחיר צריך להיות מספר בשקלים, אפס או יותר.',

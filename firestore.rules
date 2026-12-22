@@ -587,6 +587,30 @@ service cloud.firestore {
         allow delete: if isMember(weddingId);
       }
 
+      // Signed contracts and deposit receipts are for the couple and the owner only. The file is stored in base64 pieces under chunks.
+      match /contracts/{contractId} {
+        allow read, delete: if isMember(weddingId) && canModerate(weddingId);
+        allow create: if isMember(weddingId) && canModerate(weddingId)
+          && request.resource.data.keys().hasOnly(['kind', 'ownerType', 'ownerId', 'name', 'mimeType', 'size', 'chunkCount', 'addedByEmail', 'createdAt'])
+          && (!request.resource.data.keys().hasAny(['kind']) || request.resource.data.kind in ['contract', 'receipt'])
+          && request.resource.data.ownerType in ['venue', 'supplier']
+          && request.resource.data.ownerId is string && request.resource.data.ownerId.size() > 0 && request.resource.data.ownerId.size() <= 80
+          && request.resource.data.name is string && request.resource.data.name.size() <= 200
+          && request.resource.data.mimeType is string && request.resource.data.mimeType.size() <= 100
+          && request.resource.data.size is int && request.resource.data.size <= 10485760
+          && request.resource.data.chunkCount is int && request.resource.data.chunkCount >= 1 && request.resource.data.chunkCount <= 16
+          && request.resource.data.addedByEmail == myEmail().lower()
+          && request.resource.data.createdAt is string;
+
+        match /chunks/{chunkId} {
+          allow read, delete: if isMember(weddingId) && canModerate(weddingId);
+          allow create: if isMember(weddingId) && canModerate(weddingId)
+            && request.resource.data.keys().hasOnly(['index', 'data'])
+            && request.resource.data.index is int && request.resource.data.index >= 0 && request.resource.data.index < 16
+            && request.resource.data.data is string && request.resource.data.data.size() <= 900000;
+        }
+      }
+
       match /songs/{songId} {
         allow read: if isMember(weddingId);
         allow create: if isMember(weddingId)

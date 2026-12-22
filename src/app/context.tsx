@@ -9,6 +9,7 @@ import type { ExpenseRepository } from '../data/expenseRepository.ts'
 import type { SimulationRepository } from '../data/simulationRepository.ts'
 import type { SupplierRepository } from '../data/supplierRepository.ts'
 import type { TaskRepository } from '../data/taskRepository.ts'
+import type { ContractRepository } from '../data/contractRepository.ts'
 import type { IdeaRepository } from '../data/ideaRepository.ts'
 import type { WidgetFeeds } from '../data/widgetFeed.ts'
 import type { Wedding } from '../domain/members.ts'
@@ -30,6 +31,7 @@ export interface AppServices extends WeddingSettings, ReturnType<typeof settingS
   simulations: SimulationRepository
   suppliers: SupplierRepository
   tasks: TaskRepository
+  contracts: ContractRepository
   ideas: IdeaRepository
   activity: ActivityRepository
   activityComments: ActivityCommentRepository

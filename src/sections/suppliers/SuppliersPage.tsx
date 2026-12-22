@@ -26,6 +26,7 @@ import { messageFrom } from '../../ui/messageFrom.ts'
 import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
 import { useAction } from '../../ui/useAction.ts'
 import { VenuesPage } from '../venues/VenuesPage.tsx'
+import { ContractFiles } from '../../ui/ContractFiles.tsx'
 
 /** Venues are a built-in supplier type with their own richer page; they cannot be renamed or deleted. */
 export const VENUES_TAB = 'venues'
@@ -174,6 +175,7 @@ export function SuppliersPage() {
                       <strong className={supplier.status === 'rejected' ? 'is-struck' : undefined}>{supplier.name}</strong>
                       <span>{supplier.price > 0 ? formatShekels(supplier.price) : 'בלי מחיר'}{supplier.typeId === MAKEUP_TYPE ? ` · ${packageLabel(supplier.package)}` : ''}{supplier.phone ? ` · ${supplier.phone}` : ''}</span>
                       {supplier.typeId === MAKEUP_TYPE && <PackageSummary supplier={supplier} />}
+                      {supplier.status === 'chosen' && <ContractFiles owner={{ type: 'supplier', id: supplier.id, kind: 'contract' }} manage={manage} />}
                       {supplier.notes && <span className="cell-note">{supplier.notes}</span>}
                     </div>
                     <div className="status-wrap">

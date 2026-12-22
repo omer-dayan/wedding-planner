@@ -207,6 +207,7 @@ function WeddingSession({
   const suppliers = useMemo(() => services.createSupplierRepository(wedding.id), [services, wedding.id])
   const tasks = useMemo(() => services.createTaskRepository(wedding.id, activity), [services, wedding.id, activity])
   const ideas = useMemo(() => services.createIdeaRepository(wedding.id), [services, wedding.id])
+  const contracts = useMemo(() => services.createContractRepository(wedding.id), [services, wedding.id])
   const widgetFeeds = useMemo(() => services.createWidgetFeeds(wedding.id), [services, wedding.id])
   const canEditDate = isCoupleOrOwner(wedding, user.email)
   const value: AppServices = {
@@ -219,6 +220,7 @@ function WeddingSession({
     suppliers,
     tasks,
     ideas,
+    contracts,
     activity,
     activityComments,
     widgetFeeds,

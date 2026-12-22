@@ -22,6 +22,7 @@ import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
 import { SimulationsPanel } from './SimulationsPanel.tsx'
 import { committedVenue } from '../../domain/simulations.ts'
 import { budgetSummary } from '../../domain/budget.ts'
+import { ContractFiles } from '../../ui/ContractFiles.tsx'
 import type { Venue } from '../../domain/venues.ts'
 import { allSupplierTypes, packageLabel, MAKEUP_TYPE, type Supplier } from '../../domain/suppliers.ts'
 
@@ -182,6 +183,8 @@ export function ExpensesPage() {
                 {venueLine.amount !== null && venuePaid > 0 && (
                   <p className="cell-note">שולם {formatShekels(venuePaid)} · נשאר {formatShekels(Math.max(0, venueLine.amount - venuePaid))}</p>
                 )}
+                <ContractFiles owner={{ type: 'venue', id: venueLine.venue.id, kind: 'contract' }} manage={manage} />
+                <ContractFiles owner={{ type: 'venue', id: venueLine.venue.id, kind: 'receipt' }} manage={manage} />
               </div>
               <strong className="expense-amount">{venueLine.amount !== null ? formatShekels(venueLine.amount) : '—'}</strong>
             </article>
@@ -205,6 +208,8 @@ export function ExpensesPage() {
                   />
                 </label>
                 {supplier.deposit > 0 && supplier.price > 0 && <p className="cell-note">נשאר לשלם {formatShekels(Math.max(0, supplier.price - supplier.deposit))}</p>}
+                <ContractFiles owner={{ type: 'supplier', id: supplier.id, kind: 'contract' }} manage={manage} />
+                <ContractFiles owner={{ type: 'supplier', id: supplier.id, kind: 'receipt' }} manage={manage} />
               </div>
               <strong className="expense-amount">{supplier.price > 0 ? formatShekels(supplier.price) : '—'}</strong>
             </article>
