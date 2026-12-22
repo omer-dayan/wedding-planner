@@ -54,3 +54,30 @@ it('lets only the couple approve a widget', async () => {
   await assertSucceeds(updateDoc(doc(as('groom@x.com'), 'weddings/w1'), { widgetKeys: [KEY, OTHER_KEY], updatedAt: 'b' }))
   await assertFails(updateDoc(doc(as('father@x.com'), 'weddings/w1'), { widgetKeys: [OTHER_KEY], updatedAt: 'b' }))
 })
+
+const FULL = {
+  name: 'x', createdAt: 'a', updatedAt: 'a', ownerEmail: 'groom@x.com',
+  memberEmails: ['groom@x.com', 'bride@x.com', 'father@x.com', 'mother@x.com'],
+  memberRoles: { 'groom@x.com': 'groom', 'bride@x.com': 'bride', 'father@x.com': 'groom_father', 'mother@x.com': 'bride_mother' },
+  weddingDate: '2027-06-17', venueQuestions: [], guestCategories: [], familyPlaces: [], blockedDates: [], palette: null,
+  supplierTypes: [], songFamilies: [], budgetTarget: 100, widgetKeys: [KEY],
+}
+const CHANGES: Record<string, unknown> = {
+  widgetKeys: [KEY, OTHER_KEY], palette: { green: '#111111', pink: '#222222' }, weddingDate: '2027-07-01', venueQuestions: [{ id: 'q' }],
+  guestCategories: [{ id: 'g' }], familyPlaces: [{ id: 'p' }], blockedDates: ['2027-01-01'], supplierTypes: [{ id: 's' }], songFamilies: [{ id: 'f' }], budgetTarget: 200,
+}
+// Every setting, for the owner and for the partner who is not the owner: rules stop at 1000 expressions, and then a save is refused.
+for (const email of ['groom@x.com', 'bride@x.com']) {
+  for (const [key, value] of Object.entries(CHANGES)) {
+    it(`lets ${email} save ${key} on a full wedding`, async () => {
+      await env.withSecurityRulesDisabled((context) => setDoc(doc(context.firestore(), 'weddings/full'), FULL))
+      await assertSucceeds(updateDoc(doc(as(email), 'weddings/full'), { [key]: value, updatedAt: 'b' }))
+    })
+  }
+}
+
+it('lets the partner publish and disconnect a widget', async () => {
+  await env.withSecurityRulesDisabled((context) => setDoc(doc(context.firestore(), 'weddings/full'), FULL))
+  await assertSucceeds(setDoc(doc(as('bride@x.com'), 'widgetFeeds', KEY), { ...feed, weddingId: 'full' }))
+  await assertSucceeds(deleteDoc(doc(as('bride@x.com'), 'widgetFeeds', KEY)))
+})

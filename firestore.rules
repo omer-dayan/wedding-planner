@@ -449,6 +449,12 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && (
           (
+            // The cheap test comes first, so other updates stay under the limit of 1000 expressions.
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['widgetKeys', 'updatedAt'])
+            && canModerate(weddingId)
+            && validWidgetKeys(request.resource.data.widgetKeys)
+          )
+          || (
             canModerate(weddingId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guestCategories', 'updatedAt'])
             && validGuestCategories(request.resource.data.guestCategories)
@@ -479,11 +485,6 @@ service cloud.firestore {
             canModerate(weddingId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['songFamilies', 'updatedAt'])
             && validSongFamilies(request.resource.data.songFamilies)
-          )
-          || (
-            canModerate(weddingId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['widgetKeys', 'updatedAt'])
-            && validWidgetKeys(request.resource.data.widgetKeys)
           )
           || (
             canModerate(weddingId)
