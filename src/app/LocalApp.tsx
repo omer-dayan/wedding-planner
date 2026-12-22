@@ -61,6 +61,7 @@ export function LocalApp() {
       ideas,
       activity,
       activityComments,
+      widgetFeeds: null,
       user: null,
       wedding: null,
       weddings: [],

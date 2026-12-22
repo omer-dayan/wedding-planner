@@ -40,4 +40,12 @@ describe('firestore rules', () => {
     expect(rules).toContain('isOwner(weddingId)')
     expect(rules).not.toContain('allow read, write: if true')
   })
+
+  it('opens only single encrypted widget summaries to people who are not signed in', () => {
+    expect(rules.match(/if true;/g)).toHaveLength(1)
+    const feed = rules.slice(rules.indexOf('match /widgetFeeds/'), rules.indexOf('match /weddings/{weddingId}'))
+    expect(feed).toContain('allow get: if true;')
+    expect(feed).toContain('allow list: if false;')
+    expect(feed.match(/canModerate\(/g)).toHaveLength(3)
+  })
 })

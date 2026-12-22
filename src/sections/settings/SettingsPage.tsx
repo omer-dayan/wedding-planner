@@ -21,6 +21,7 @@ import { geocodeInIsrael } from '../../data/geocode.ts'
 import { useAppServices } from '../../app/useAppServices.ts'
 import { messageFrom } from '../../ui/messageFrom.ts'
 import { useAction } from '../../ui/useAction.ts'
+import { WidgetPanel } from './WidgetPanel.tsx'
 
 export function SettingsPage() {
   const app = useAppServices()
@@ -206,6 +207,7 @@ export function SettingsPage() {
       <WeddingDateField date={app.weddingDate} onSave={app.onSetWeddingDate} />
       {isCoupleOrOwner(wedding, app.user.email) && (
         <>
+          <WidgetPanel />
           <PaletteEditor palette={app.palette} onSave={app.onSetPalette} />
           <FamilyPlacesEditor places={app.familyPlaces} onSave={app.onSetFamilyPlaces} />
           <VenueQuestionsEditor questions={app.venueQuestions} onSave={app.onSetVenueQuestions} />

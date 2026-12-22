@@ -16,6 +16,7 @@ import {
 import { clearAuthFlow, markAuthPending, markAuthRedirect } from '../app/authPending.ts'
 import {
   collection,
+  deleteDoc,
   doc,
   getFirestore,
   onSnapshot,
@@ -51,6 +52,7 @@ import type { VenueRepository } from './venueRepository.ts'
 import { createFirestoreActivityRepository } from './firestoreActivity.ts'
 import { createFirestoreActivityCommentRepository } from './firestoreActivityComments.ts'
 import type { ActivityCommentRepository } from './activityCommentRepository.ts'
+import type { WidgetFeeds } from './widgetFeed.ts'
 import type { ActivityLogger, ActivityRepository } from './activityLog.ts'
 import { recordActivity } from './activityLog.ts'
 import { venueQuestionsInput, type ActivityActor, type ActivityInput } from '../domain/activity.ts'
@@ -86,6 +88,7 @@ export interface FirebaseServices {
   createIdeaRepository: (weddingId: string) => IdeaRepository
   createActivityRepository: (weddingId: string, actor: () => ActivityActor, seesEverything?: () => boolean) => ActivityRepository
   createActivityCommentRepository: (weddingId: string, actor: () => ActivityActor) => ActivityCommentRepository
+  createWidgetFeeds: (weddingId: string) => WidgetFeeds
   createWeddingRepository: (email: string) => WeddingRepository
 }
 
@@ -116,6 +119,10 @@ export function createFirebaseServices(config: FirebaseWebConfig): FirebaseServi
     createIdeaRepository: (weddingId) => createRecordRepository(firestoreStore(db, `weddings/${weddingId}/ideas`, parseStoredIdea), ideaSpec),
     createActivityRepository: (weddingId, actor, seesEverything) => createFirestoreActivityRepository(db, weddingId, actor, seesEverything),
     createActivityCommentRepository: (weddingId, actor) => createFirestoreActivityCommentRepository(db, weddingId, actor),
+    createWidgetFeeds: (weddingId) => ({
+      save: (key, sealed) => setDoc(doc(db, 'widgetFeeds', key), { weddingId, ...sealed }),
+      remove: (key) => deleteDoc(doc(db, 'widgetFeeds', key)),
+    }),
     createWeddingRepository: (email) => createFirestoreWeddingRepository(db, email),
   }
   return services
