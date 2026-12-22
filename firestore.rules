@@ -455,40 +455,40 @@ service cloud.firestore {
             && validWidgetKeys(request.resource.data.widgetKeys)
           )
           || (
-            canModerate(weddingId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guestCategories', 'updatedAt'])
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guestCategories', 'updatedAt'])
+            && canModerate(weddingId)
             && validGuestCategories(request.resource.data.guestCategories)
           )
           || (
-            canModerate(weddingId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['familyPlaces', 'updatedAt'])
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['familyPlaces', 'updatedAt'])
+            && canModerate(weddingId)
             && validFamilyPlaces(request.resource.data.familyPlaces)
           )
           || (
-            canModerate(weddingId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blockedDates', 'updatedAt'])
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blockedDates', 'updatedAt'])
+            && canModerate(weddingId)
             && validBlockedDates(request.resource.data.blockedDates)
           )
           || (
-            canModerate(weddingId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['budgetTarget', 'updatedAt'])
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['budgetTarget', 'updatedAt'])
+            && canModerate(weddingId)
             && request.resource.data.budgetTarget is int
             && request.resource.data.budgetTarget >= 0
           )
           || (
-            canModerate(weddingId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['supplierTypes', 'updatedAt'])
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['supplierTypes', 'updatedAt'])
+            && canModerate(weddingId)
             && request.resource.data.supplierTypes is list
             && request.resource.data.supplierTypes.size() <= 40
           )
           || (
-            canModerate(weddingId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['songFamilies', 'updatedAt'])
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['songFamilies', 'updatedAt'])
+            && canModerate(weddingId)
             && validSongFamilies(request.resource.data.songFamilies)
           )
           || (
-            canModerate(weddingId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['palette', 'updatedAt'])
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['palette', 'updatedAt'])
+            && canModerate(weddingId)
             && validPalette(request.resource.data.palette)
           )
           || (
@@ -499,8 +499,8 @@ service cloud.firestore {
                 && myEmail() in request.resource.data.memberEmails
               )
               || (
-                canModerate(weddingId)
-                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'supplierTypes', 'songFamilies', 'budgetTarget', 'widgetKeys', 'updatedAt'])
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weddingDate', 'venueQuestions', 'guestCategories', 'familyPlaces', 'blockedDates', 'palette', 'supplierTypes', 'songFamilies', 'budgetTarget', 'widgetKeys', 'updatedAt'])
+                && canModerate(weddingId)
               )
             )
           )
