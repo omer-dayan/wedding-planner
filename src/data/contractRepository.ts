@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, onSnapshot, writeBatch, type Firestore } from 'firebase/firestore'
+import { collection, doc, getDocs, onSnapshot, query, where, writeBatch, type Firestore } from 'firebase/firestore'
 import { MAX_CONTRACT_BYTES, parseStoredContract, splitBase64, type ContractFile } from '../domain/contracts.ts'
 import { DomainError } from '../domain/errors.ts'
 import { createLocalList } from './records.ts'
@@ -7,16 +7,16 @@ import type { KeyValueStorage } from './storage.ts'
 export interface ContractOwner {
   type: ContractFile['ownerType']
   id: string
-  /** A signed contract, or a receipt for a deposit. */
-  kind: ContractFile['kind']
 }
 
 export interface ContractRepository {
   subscribe(listener: (contracts: ContractFile[]) => void, onError?: (error: unknown) => void): () => void
-  upload(owner: ContractOwner, file: File, addedByEmail: string): Promise<void>
+  upload(owner: ContractOwner, kind: ContractFile['kind'], file: File, addedByEmail: string): Promise<void>
   /** The file's bytes, to open or download. */
   open(contract: ContractFile): Promise<Blob>
   remove(contract: ContractFile): Promise<void>
+  /** Every file kept for one owner, e.g. when the expense is deleted. */
+  removeFor(owner: ContractOwner): Promise<void>
 }
 
 async function readBase64(file: File): Promise<string> {
@@ -35,9 +35,9 @@ function toBlob(base64: string, mimeType: string): Blob {
   return new Blob([bytes], { type: mimeType })
 }
 
-function details(owner: ContractOwner, file: File, chunkCount: number, addedByEmail: string) {
+function details(owner: ContractOwner, kind: ContractFile['kind'], file: File, chunkCount: number, addedByEmail: string) {
   return {
-    kind: owner.kind,
+    kind,
     ownerType: owner.type,
     ownerId: owner.id,
     name: file.name.slice(0, 200) || 'חוזה',
@@ -61,7 +61,7 @@ export function createFirestoreContractRepository(db: Firestore, weddingId: stri
         listener(snapshot.docs.flatMap((entry) => parseStoredContract({ ...entry.data(), id: entry.id }) ?? []))
       }, (error) => onError?.(error))
     },
-    async upload(owner, file, addedByEmail) {
+    async upload(owner, kind, file, addedByEmail) {
       const pieces = splitBase64(await readBase64(file))
       const ref = doc(contracts)
       // A write batch carries at most about 10 MB, so the pieces go in groups.
@@ -71,7 +71,7 @@ export function createFirestoreContractRepository(db: Firestore, weddingId: stri
         await batch.commit()
       }
       const batch = writeBatch(db)
-      batch.set(ref, details(owner, file, pieces.length, addedByEmail))
+      batch.set(ref, details(owner, kind, file, pieces.length, addedByEmail))
       await batch.commit()
     },
     async open(contract) {
@@ -86,6 +86,13 @@ export function createFirestoreContractRepository(db: Firestore, weddingId: stri
       for (let index = 0; index < contract.chunkCount; index += 1) batch.delete(doc(ref, 'chunks', String(index)))
       await batch.commit()
     },
+    async removeFor(owner) {
+      const snapshot = await getDocs(query(contracts, where('ownerType', '==', owner.type), where('ownerId', '==', owner.id)))
+      for (const entry of snapshot.docs) {
+        const contract = parseStoredContract({ ...entry.data(), id: entry.id })
+        if (contract) await this.remove(contract)
+      }
+    },
   }
 }
 
@@ -95,9 +102,9 @@ export function createLocalContractRepository(storage: KeyValueStorage, key = 'w
   const fileKey = (id: string) => `${key}.${id}`
   return {
     subscribe: list.subscribe,
-    async upload(owner, file, addedByEmail) {
+    async upload(owner, kind, file, addedByEmail) {
       const data = await readBase64(file)
-      const contract = { id: crypto.randomUUID(), ...details(owner, file, 1, addedByEmail) }
+      const contract = { id: crypto.randomUUID(), ...details(owner, kind, file, 1, addedByEmail) }
       try {
         storage.setItem(fileKey(contract.id), data)
       } catch {
@@ -111,6 +118,11 @@ export function createLocalContractRepository(storage: KeyValueStorage, key = 'w
     async remove(contract) {
       storage.removeItem(fileKey(contract.id))
       list.save(list.items().filter((item) => item.id !== contract.id))
+    },
+    async removeFor(owner) {
+      const mine = list.items().filter((item) => item.ownerType === owner.type && item.ownerId === owner.id)
+      mine.forEach((item) => storage.removeItem(fileKey(item.id)))
+      list.save(list.items().filter((item) => !mine.includes(item)))
     },
   }
 }

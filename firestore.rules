@@ -587,13 +587,13 @@ service cloud.firestore {
         allow delete: if isMember(weddingId);
       }
 
-      // Signed contracts and deposit receipts are for the couple and the owner only. The file is stored in base64 pieces under chunks.
+      // Signed contracts and payment receipts are for the couple and the owner only. The file is stored in base64 pieces under chunks.
       match /contracts/{contractId} {
         allow read, delete: if isMember(weddingId) && canModerate(weddingId);
         allow create: if isMember(weddingId) && canModerate(weddingId)
           && request.resource.data.keys().hasOnly(['kind', 'ownerType', 'ownerId', 'name', 'mimeType', 'size', 'chunkCount', 'addedByEmail', 'createdAt'])
           && (!request.resource.data.keys().hasAny(['kind']) || request.resource.data.kind in ['contract', 'receipt'])
-          && request.resource.data.ownerType in ['venue', 'supplier']
+          && request.resource.data.ownerType in ['venue', 'supplier', 'expense']
           && request.resource.data.ownerId is string && request.resource.data.ownerId.size() > 0 && request.resource.data.ownerId.size() <= 80
           && request.resource.data.name is string && request.resource.data.name.size() <= 200
           && request.resource.data.mimeType is string && request.resource.data.mimeType.size() <= 100

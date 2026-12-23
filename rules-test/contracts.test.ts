@@ -48,5 +48,7 @@ it('rejects oversized pieces and contract details with extra fields', async () =
   await assertFails(setDoc(doc(as('groom@x.com'), 'weddings/w1/contracts/c1'), { ...contract, url: 'https://x' }))
   await assertFails(setDoc(doc(as('groom@x.com'), 'weddings/w1/contracts/c1'), { ...contract, kind: 'invoice' }))
   await assertSucceeds(setDoc(doc(as('groom@x.com'), 'weddings/w1/contracts/c2'), { ...contract, kind: 'receipt' }))
+  await assertSucceeds(setDoc(doc(as('groom@x.com'), 'weddings/w1/contracts/c3'), { ...contract, kind: 'receipt', ownerType: 'expense', ownerId: 'e1' }))
+  await assertFails(setDoc(doc(as('groom@x.com'), 'weddings/w1/contracts/c4'), { ...contract, ownerType: 'guest' }))
   await assertFails(setDoc(doc(as('groom@x.com'), 'weddings/w1/contracts/c1'), { ...contract, addedByEmail: 'bride@x.com' }))
 })

@@ -1,11 +1,12 @@
 /**
- * A file kept for a closed deal, a venue or a chosen supplier: the signed contract, or a receipt proving a deposit was paid.
+ * A file kept for a payment: the signed contract of a closed deal (venue or chosen supplier),
+ * or a receipt proving a deposit or an expense was paid.
  * The file itself is stored separately in pieces.
  */
 export interface ContractFile {
   id: string
   kind: 'contract' | 'receipt'
-  ownerType: 'venue' | 'supplier'
+  ownerType: 'venue' | 'supplier' | 'expense'
   ownerId: string
   name: string
   mimeType: string
@@ -24,7 +25,7 @@ export function parseStoredContract(value: unknown): ContractFile | null {
   if (!value || typeof value !== 'object') return null
   const record = value as Record<string, unknown>
   const text = (field: unknown) => (typeof field === 'string' ? field : '')
-  const ownerType = record.ownerType === 'venue' ? 'venue' : record.ownerType === 'supplier' ? 'supplier' : null
+  const ownerType = record.ownerType === 'venue' || record.ownerType === 'supplier' || record.ownerType === 'expense' ? record.ownerType : null
   const chunkCount = typeof record.chunkCount === 'number' && Number.isInteger(record.chunkCount) ? record.chunkCount : 0
   if (typeof record.id !== 'string' || !record.id || !ownerType || !text(record.ownerId) || chunkCount < 1) return null
   return {

@@ -22,7 +22,8 @@ import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
 import { SimulationsPanel } from './SimulationsPanel.tsx'
 import { committedVenue } from '../../domain/simulations.ts'
 import { budgetSummary } from '../../domain/budget.ts'
-import { ContractFiles } from '../../ui/ContractFiles.tsx'
+import { DealFiles, PendingFiles } from '../../ui/DealFiles.tsx'
+import type { ContractOwner } from '../../data/contractRepository.ts'
 import type { Venue } from '../../domain/venues.ts'
 import { allSupplierTypes, packageLabel, MAKEUP_TYPE, type Supplier } from '../../domain/suppliers.ts'
 
@@ -103,17 +104,18 @@ export function ExpensesPage() {
     }
   }
 
-  async function save(draft: ExpenseDraft) {
+  async function save(draft: ExpenseDraft, receipts: readonly File[]) {
     setSaving(true)
     setError(null)
     try {
       if (editing && editing !== 'new') await app.expenses.update(editing.id, draft)
       else {
-        await app.expenses.create(draft, {
+        const created = await app.expenses.create(draft, {
           email: app.user?.email ?? '',
           name: app.user?.displayName ?? '',
           role: assignedRole(app.wedding, app.user?.email ?? null),
         })
+        for (const file of receipts) await app.contracts.upload({ type: 'expense', id: created.id }, 'receipt', file, app.user?.email ?? '')
       }
       setEditing(null)
     } catch (failure) {
@@ -128,6 +130,7 @@ export function ExpensesPage() {
     setError(null)
     try {
       await app.expenses.remove(expense.id)
+      await app.contracts.removeFor({ type: 'expense', id: expense.id })
     } catch (failure) {
       setError(messageFrom(failure))
     }
@@ -159,60 +162,33 @@ export function ExpensesPage() {
       ) : (
         <>
           {venueLine && (
-            <article className="expense-card venue-expense" aria-label="עלות האולם">
-              <div className="expense-copy">
-                <h2>אולם: {venueLine.venueName}</h2>
-                <p>{venueLine.offerLabel || 'לא נבחרה הצעה'}{venueLine.guests > 0 ? ` · לפי התחייבות ל־${venueLine.guests.toLocaleString('he-IL')} אורחים` : ''}</p>
-                {venueLine.amount === null && (
-                  <p className="cell-note">
-                    {!venueLine.offerLabel ? 'בחרו בעמוד האולמות איזו הצעה סגרתם.' : venueLine.guests === 0 ? 'בהצעה אין מינימום אורחים, אז אין עדיין סכום התחייבות.' : 'להצעה אין עדיין מחיר לראש.'}
-                  </p>
-                )}
-                <label className="deposit-field">
-                  <span>שילמנו מקדמה (₪)</span>
-                  <input
-                    key={`venue:${venueLine.venue.deposit}`}
-                    defaultValue={venueLine.venue.deposit ? String(venueLine.venue.deposit / 100) : ''}
-                    inputMode="decimal"
-                    placeholder="0"
-                    disabled={!manage}
-                    onBlur={(event) => void saveVenueDeposit(venueLine.venue, event.target.value)}
-                    onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
-                  />
-                </label>
-                {venueLine.amount !== null && venuePaid > 0 && (
-                  <p className="cell-note">שולם {formatShekels(venuePaid)} · נשאר {formatShekels(Math.max(0, venueLine.amount - venuePaid))}</p>
-                )}
-                <ContractFiles owner={{ type: 'venue', id: venueLine.venue.id, kind: 'contract' }} manage={manage} />
-                <ContractFiles owner={{ type: 'venue', id: venueLine.venue.id, kind: 'receipt' }} manage={manage} />
-              </div>
-              <strong className="expense-amount">{venueLine.amount !== null ? formatShekels(venueLine.amount) : '—'}</strong>
-            </article>
+            <DealCard
+              label="עלות האולם"
+              title={`אולם: ${venueLine.venueName}`}
+              subtitle={`${venueLine.offerLabel || 'לא נבחרה הצעה'}${venueLine.guests > 0 ? ` · התחייבות ל־${venueLine.guests.toLocaleString('he-IL')} אורחים` : ''}`}
+              note={venueLine.amount !== null ? null : !venueLine.offerLabel ? 'בחרו בעמוד האולמות איזו הצעה סגרתם.' : venueLine.guests === 0 ? 'בהצעה אין מינימום אורחים, אז אין עדיין סכום התחייבות.' : 'להצעה אין עדיין מחיר לראש.'}
+              amount={venueLine.amount}
+              deposit={venueLine.venue.deposit}
+              paid={venuePaid}
+              owner={{ type: 'venue', id: venueLine.venue.id }}
+              manage={manage}
+              onSaveDeposit={(value) => void saveVenueDeposit(venueLine.venue, value)}
+            />
           )}
           {chosenSuppliers.map((supplier) => (
-            <article key={supplier.id} className="expense-card venue-expense" aria-label={`ספק שבחרנו: ${supplier.name}`}>
-              <div className="expense-copy">
-                <h2>{typeLabel(supplier.typeId)}: {supplier.name}</h2>
-                <p>{supplier.typeId === MAKEUP_TYPE ? `${packageLabel(supplier.package)} · ` : ''}ספק שבחרנו · מתעדכן מעמוד הספקים</p>
-                {supplier.price === 0 && <p className="cell-note">לספק עדיין אין מחיר. הוסיפו אותו בעמוד הספקים.</p>}
-                <label className="deposit-field">
-                  <span>שילמנו מקדמה (₪)</span>
-                  <input
-                    key={`${supplier.id}:${supplier.deposit}`}
-                    defaultValue={supplier.deposit ? String(supplier.deposit / 100) : ''}
-                    inputMode="decimal"
-                    placeholder="0"
-                    disabled={!manage}
-                    onBlur={(event) => void saveDeposit(supplier, event.target.value)}
-                    onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
-                  />
-                </label>
-                {supplier.deposit > 0 && supplier.price > 0 && <p className="cell-note">נשאר לשלם {formatShekels(Math.max(0, supplier.price - supplier.deposit))}</p>}
-                <ContractFiles owner={{ type: 'supplier', id: supplier.id, kind: 'contract' }} manage={manage} />
-                <ContractFiles owner={{ type: 'supplier', id: supplier.id, kind: 'receipt' }} manage={manage} />
-              </div>
-              <strong className="expense-amount">{supplier.price > 0 ? formatShekels(supplier.price) : '—'}</strong>
-            </article>
+            <DealCard
+              key={supplier.id}
+              label={`ספק שבחרנו: ${supplier.name}`}
+              title={`${typeLabel(supplier.typeId)}: ${supplier.name}`}
+              subtitle={supplier.typeId === MAKEUP_TYPE ? `${packageLabel(supplier.package)} · ספק שבחרנו` : 'ספק שבחרנו'}
+              note={supplier.price === 0 ? 'לספק עדיין אין מחיר. הוסיפו אותו בעמוד הספקים.' : null}
+              amount={supplier.price > 0 ? supplier.price : null}
+              deposit={supplier.deposit}
+              paid={supplier.deposit}
+              owner={{ type: 'supplier', id: supplier.id }}
+              manage={manage}
+              onSaveDeposit={(value) => void saveDeposit(supplier, value)}
+            />
           ))}
           {ordered.length === 0 && (venueLine || chosenSuppliers.length > 0) ? null : ordered.length === 0 ? (
             <div className="empty">
@@ -230,6 +206,7 @@ export function ExpensesPage() {
                       {expense.paidOn ? ` · ${formatPaidOn(expense.paidOn)}` : ''}
                     </p>
                     {expense.notes && <p className="cell-note">{expense.notes}</p>}
+                    <DealFiles owner={{ type: 'expense', id: expense.id }} show={['receipt']} manage={manage} />
                   </div>
                   <strong className="expense-amount">{formatShekels(expense.amount)}</strong>
                   {manage && (
@@ -264,6 +241,7 @@ export function ExpensesPage() {
             key={editing === 'new' ? 'new' : editing.id}
             expense={editing === 'new' ? null : editing}
             saving={saving}
+            manage={manage}
             onCancel={() => setEditing(null)}
             onSubmit={save}
           />
@@ -276,14 +254,17 @@ export function ExpensesPage() {
 function ExpenseForm({
   expense,
   saving,
+  manage,
   onCancel,
   onSubmit,
 }: {
   expense: Expense | null
   saving: boolean
+  manage: boolean
   onCancel: () => void
-  onSubmit: (draft: ExpenseDraft) => Promise<void>
+  onSubmit: (draft: ExpenseDraft, receipts: readonly File[]) => Promise<void>
 }) {
+  const [receipts, setReceipts] = useState<File[]>([])
   const [title, setTitle] = useState(expense?.title ?? '')
   const [amount, setAmount] = useState(expense ? shekelsInputValue(expense.amount) : '')
   const [category, setCategory] = useState<ExpenseCategoryId>(expense?.category ?? 'other')
@@ -299,7 +280,7 @@ function ExpenseForm({
       return
     }
     try {
-      await onSubmit(normalizeExpense({ title, amount: parsed, category, paidOn, notes }))
+      await onSubmit(normalizeExpense({ title, amount: parsed, category, paidOn, notes }), receipts)
     } catch (failure) {
       setError(messageFrom(failure))
     }
@@ -331,6 +312,12 @@ function ExpenseForm({
         <span>הערה</span>
         <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
       </label>
+      <div className="field">
+        <span>קבלה או אישור תשלום</span>
+        {expense
+          ? <DealFiles owner={{ type: 'expense', id: expense.id }} show={['receipt']} add={['receipt']} manage={manage} />
+          : <PendingFiles files={receipts} onChange={setReceipts} label="צירוף קבלה" />}
+      </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions">
         <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={saving}>ביטול</button>
@@ -414,5 +401,55 @@ function BudgetOverview({ target, expected, paid, onSaveTarget }: {
         )}
       </dl>
     </section>
+  )
+}
+
+/** A closed deal in the budget, the venue or a chosen supplier: its cost, the deposit paid, and its documents. */
+function DealCard({ label, title, subtitle, note, amount, deposit, paid, owner, manage, onSaveDeposit }: {
+  label: string
+  title: string
+  subtitle: string
+  note: string | null
+  /** Agorot, or null while the cost is not known. */
+  amount: number | null
+  deposit: number
+  /** Agorot paid so far, the deposit included. */
+  paid: number
+  owner: ContractOwner
+  manage: boolean
+  onSaveDeposit: (value: string) => void
+}) {
+  return (
+    <article className="deal-card" aria-label={label}>
+      <header className="deal-head">
+        <h2>{title}</h2>
+        <strong className="deal-amount">{amount !== null ? formatShekels(amount) : '—'}</strong>
+      </header>
+      <p className="deal-sub">{subtitle}</p>
+      {note && <p className="cell-note">{note}</p>}
+      <div className="deal-foot">
+        <label className="deal-deposit">
+          <span>מקדמה</span>
+          <span className="money-input">
+            <input
+              key={`${owner.id}:${deposit}`}
+              defaultValue={deposit ? String(deposit / 100) : ''}
+              inputMode="decimal"
+              placeholder="0"
+              disabled={!manage}
+              onBlur={(event) => onSaveDeposit(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
+            />
+            <span aria-hidden="true">₪</span>
+          </span>
+        </label>
+        {amount !== null && paid > 0 && (
+          <span className={paid >= amount ? 'deal-left is-done' : 'deal-left'}>
+            {paid >= amount ? 'שולם במלואו' : `נשאר ${formatShekels(amount - paid)}`}
+          </span>
+        )}
+      </div>
+      <DealFiles owner={owner} add={['contract', 'receipt']} manage={manage} />
+    </article>
   )
 }

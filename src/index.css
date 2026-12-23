@@ -1512,7 +1512,6 @@ input[type='color'] { background: transparent; padding: 4px; }
 
 .offer-choices { display: grid; gap: 8px; }
 .offer-choices .chip { justify-content: center; min-height: 48px; }
-.venue-expense { margin-top: 12px; border-inline-start: 4px solid var(--accent); }
 
 /* Tasks */
 .task-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
@@ -1665,8 +1664,6 @@ body.is-task-dropping .task-card { transition: none; }
 .budget-swatch-expected.is-over { background: color-mix(in srgb, var(--no) 40%, var(--surface)); }
 .budget-figures .is-left dd { color: var(--ok); }
 .budget-figures .is-over dt, .budget-figures .is-over dd { color: var(--no); }
-.deposit-field { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 0.85rem; color: var(--muted); }
-.deposit-field input { width: 110px; min-height: 36px; padding: 4px 10px; }
 
 /* Song families */
 .segmented {
@@ -1910,13 +1907,40 @@ body.is-task-dropping .task-card { transition: none; }
 @media (min-width: 1000px) {
   .family-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-/* Signed contracts on closed deals */
-.contract-files { display: grid; gap: 2px; margin-top: 6px; justify-items: start; }
-.contract-file { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
-.contract-file .text-button { min-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
-.contract-size { color: var(--muted); font-size: 0.75rem; }
-.contract-remove { color: var(--no); font-size: 1.1rem; }
-.contract-upload { position: relative; overflow: hidden; display: inline-flex; align-items: center; min-height: 32px; font-size: 0.88rem; cursor: pointer; }
-.contract-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.contract-viewer img, .contract-viewer iframe { width: 100%; border: 1px solid var(--hairline); border-radius: 12px; background: #fff; }
-.contract-viewer iframe { height: min(70dvh, 640px); }
+/* Closed deals in the budget, and the documents kept for payments */
+.deal-card {
+  margin-top: 12px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  border-inline-start: 4px solid var(--accent);
+}
+.deal-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.deal-head h2 { font-size: 1.08rem; min-width: 0; overflow-wrap: anywhere; }
+.deal-amount { font-size: 1.12rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.deal-sub { margin: 2px 0 0; color: var(--muted); font-size: 0.86rem; }
+.deal-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline);
+}
+.deal-deposit { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.88rem; }
+.money-input { position: relative; display: inline-flex; align-items: center; }
+.money-input input { width: 92px; min-height: 36px; padding: 4px 26px 4px 10px; font-variant-numeric: tabular-nums; }
+.money-input > span { position: absolute; inset-inline-start: 10px; color: var(--muted); pointer-events: none; }
+.deal-left { padding: 4px 10px; border-radius: 999px; background: var(--wait-soft); color: var(--wait); font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+.deal-left.is-done { background: var(--ok-soft); color: var(--ok); }
+.deal-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.file-chip {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
+  min-height: 32px; padding: 4px 11px; border-radius: 999px; border: 1px solid transparent;
+  background: var(--accent-soft); color: var(--accent-strong); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+}
+.file-receipt { background: var(--gold-soft); color: #6b4e2e; }
+.file-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.file-add { background: transparent; border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); overflow: hidden; }
+.file-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-chip-remove { border: 0; background: none; color: inherit; font: inherit; font-size: 1rem; padding: 0 2px; cursor: pointer; }
+.file-viewer img, .file-viewer iframe { width: 100%; border: 1px solid var(--hairline); border-radius: 12px; background: #fff; }
+.file-viewer iframe { height: min(65dvh, 620px); }
+.file-viewer .hint { margin: 0; overflow-wrap: anywhere; }
