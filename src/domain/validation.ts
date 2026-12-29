@@ -1,6 +1,6 @@
 import { ValidationError } from './errors.ts'
 import { isWeddingRole } from './roles.ts'
-import { fitLikelihoods, isCategory, isLikelihood, isRsvp, isSide, isSubSide } from './types.ts'
+import { fitDrinks, fitLikelihoods, isCategory, isLikelihood, isRsvp, isSide, isSubSide } from './types.ts'
 import type { Guest, GuestDraft, Likelihood } from './types.ts'
 
 export function collapseSpaces(value: string): string {
@@ -54,12 +54,18 @@ export function normalizeDraft(input: GuestDraft): GuestDraft {
     partySize: input.partySize,
     childrenSmall: input.childrenSmall,
     childrenOlder: input.childrenOlder,
-    drinkerCount: input.drinkerCount,
+    ...drinkersOf(input),
     attendance: fitLikelihoods(input.attendance, input.partySize),
     partySizeAssumed: input.partySizeAssumed,
     rsvp: input.rsvp,
     notes,
   }
+}
+
+/** Drinkers come from the per-person list, or from the count when a draft has no list. */
+function drinkersOf(input: GuestDraft): { drinkerCount: number; drinks: boolean[] } {
+  const drinks = fitDrinks(input.drinks, input.drinkerCount, input.partySize)
+  return { drinkerCount: drinks.filter(Boolean).length, drinks }
 }
 
 function wholeCount(value: unknown): number {
@@ -107,6 +113,7 @@ export function parseStoredGuest(value: unknown): Guest | null {
       partySize: typeof record.partySize === 'number' ? record.partySize : Number.NaN,
       ...storedChildren(record),
       drinkerCount: storedDrinkers(record.drinkerCount, typeof record.partySize === 'number' ? record.partySize : 0),
+      drinks: Array.isArray(record.drinks) ? record.drinks.map((entry) => entry === true) : (undefined as unknown as boolean[]),
       attendance: storedAttendance(record),
       partySizeAssumed: record.partySizeAssumed === true,
       rsvp: (typeof record.rsvp === 'string' ? record.rsvp : '') as GuestDraft['rsvp'],

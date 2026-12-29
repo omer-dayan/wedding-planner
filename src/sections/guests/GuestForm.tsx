@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { flattenTree, legacyCategory, pathLabel, type GuestCategory } from '../../domain/guestCategories.ts'
 import { RSVP_LABELS, SIDE_LABELS, SUB_SIDE_LABELS, sideLabel } from '../../domain/labels.ts'
-import { fitLikelihoods, LIKELIHOODS, RSVP_STATUSES, SUB_SIDES } from '../../domain/types.ts'
+import { fitDrinks, fitLikelihoods, LIKELIHOODS, RSVP_STATUSES, SUB_SIDES } from '../../domain/types.ts'
 import type { Guest, GuestDraft, Likelihood, RsvpStatus, SubSide } from '../../domain/types.ts'
 import { normalizeDraft } from '../../domain/validation.ts'
 import { messageFrom } from '../../ui/messageFrom.ts'
@@ -37,7 +37,7 @@ export function GuestForm({
   const [partySize, setPartySize] = useState(String(guest?.partySize ?? 1))
   const [childrenSmall, setChildrenSmall] = useState(String(guest?.childrenSmall ?? 0))
   const [childrenOlder, setChildrenOlder] = useState(String(guest?.childrenOlder ?? 0))
-  const [drinkerCount, setDrinkerCount] = useState(String(guest?.drinkerCount ?? 0))
+  const [drinks, setDrinks] = useState<boolean[]>(() => fitDrinks(guest?.drinks, guest?.drinkerCount ?? 0, guest?.partySize ?? 1))
   const [attendance, setAttendance] = useState<Likelihood[]>(() => fitLikelihoods(guest?.attendance, guest?.partySize ?? 1))
   const [rsvp, setRsvp] = useState<RsvpStatus>(guest?.rsvp ?? 'pending')
   const [notes, setNotes] = useState(guest?.notes ?? '')
@@ -50,7 +50,6 @@ export function GuestForm({
     const parsedSize = Number(partySize)
     const parsedSmall = Number(childrenSmall)
     const parsedOlder = Number(childrenOlder)
-    const parsedDrinkers = Number(drinkerCount)
     try {
       const draft = normalizeDraft({
         fullName,
@@ -64,7 +63,8 @@ export function GuestForm({
         partySize: parsedSize,
         childrenSmall: parsedSmall,
         childrenOlder: parsedOlder,
-        drinkerCount: parsedDrinkers,
+        drinkerCount: 0,
+        drinks,
         attendance,
         partySizeAssumed: false,
         rsvp,
@@ -141,8 +141,10 @@ export function GuestForm({
           onChange={(event) => {
             setPartySize(event.target.value)
             const next = Number(event.target.value)
-            if (Number.isInteger(next) && Number(drinkerCount) > next) setDrinkerCount(String(Math.max(next, 0)))
-            if (Number.isInteger(next) && next >= 1 && next <= 100) setAttendance((current) => fitLikelihoods(current, next))
+            if (Number.isInteger(next) && next >= 1 && next <= 100) {
+              setAttendance((current) => fitLikelihoods(current, next))
+              setDrinks((current) => fitDrinks(current, 0, next))
+            }
           }}
           inputMode="numeric"
           min={1}
@@ -151,10 +153,21 @@ export function GuestForm({
         />
       </label>
       <fieldset className="field likelihoods">
-        <legend>מי באמת יבוא</legend>
+        <legend>מי באמת יבוא, ומי שותה</legend>
         {attendance.map((likely, index) => (
           <div key={index} className="likelihood-row">
-            <span>{attendance.length === 1 ? 'האורח' : `אורח ${index + 1}`}</span>
+            <div className="likelihood-head">
+              <span>{attendance.length === 1 ? 'האורח' : `אורח ${index + 1}`}</span>
+              <button
+                type="button"
+                className={drinks[index] ? 'drink-toggle is-on' : 'drink-toggle'}
+                aria-pressed={drinks[index] === true}
+                aria-label={`${attendance.length === 1 ? 'האורח' : `אורח ${index + 1}`} שותה אלכוהול`}
+                onClick={() => setDrinks((current) => current.map((entry, at) => (at === index ? !entry : entry)))}
+              >
+                {drinks[index] ? '🍷 שותה' : 'לא שותה'}
+              </button>
+            </div>
             <div className="segment" role="radiogroup" aria-label={`סבירות הגעה של אורח ${index + 1}`}>
               {LIKELIHOODS.map((option) => (
                 <button
@@ -172,17 +185,6 @@ export function GuestForm({
           </div>
         ))}
       </fieldset>
-      <label className="field">
-        <span>שותי אלכוהול</span>
-        <input
-          value={drinkerCount}
-          onChange={(event) => setDrinkerCount(event.target.value)}
-          inputMode="numeric"
-          min={0}
-          max={Number(partySize) || 1}
-          type="number"
-        />
-      </label>
       <label className="field">
         <span>ילדים בגילאי 0-3</span>
         <input

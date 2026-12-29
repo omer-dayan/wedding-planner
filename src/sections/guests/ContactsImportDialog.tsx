@@ -110,6 +110,7 @@ export function ContactsImportDialog({
         childrenSmall: 0,
         childrenOlder: 0,
         drinkerCount: 0,
+        drinks: [],
         attendance: [],
         partySizeAssumed: false,
         rsvp: 'pending',

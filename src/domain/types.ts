@@ -28,6 +28,16 @@ export function fitLikelihoods(value: unknown, partySize: number): Likelihood[] 
   return Array.from({ length: size }, (_, index) => known[index] ?? 'maybe')
 }
 
+/**
+ * Who in the party drinks alcohol, one entry per person. Guests saved with only a count
+ * get that many drinkers first, and the list always matches the party size.
+ */
+export function fitDrinks(value: unknown, count: number, partySize: number): boolean[] {
+  const size = Number.isInteger(partySize) && partySize > 0 ? Math.min(partySize, 100) : 0
+  const known = Array.isArray(value) ? value.map((entry) => entry === true) : null
+  return Array.from({ length: size }, (_, index) => (known ? known[index] ?? false : index < count))
+}
+
 export const RSVP_STATUSES = ['pending', 'attending', 'declined', 'maybe'] as const
 export type RsvpStatus = (typeof RSVP_STATUSES)[number]
 
@@ -46,8 +56,10 @@ export interface GuestDraft {
   childrenSmall: number
   /** Children aged 4 to 10 arriving with this guest, in addition to partySize. */
   childrenOlder: number
-  /** How many of the party drink alcohol. Cannot exceed partySize. */
+  /** How many of the party drink alcohol: the number of true entries in drinks. */
   drinkerCount: number
+  /** Whether each person in the party drinks alcohol, one entry per person. */
+  drinks: boolean[]
   /** How likely each person in the party is to come, one entry per person. */
   attendance: Likelihood[]
   partySizeAssumed: boolean

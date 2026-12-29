@@ -144,6 +144,7 @@ service cloud.firestore {
           'drinkerCount',
           'certainCount',
           'attendance',
+          'drinks',
           'partySizeAssumed',
           'rsvp',
           'notes',
@@ -169,6 +170,7 @@ service cloud.firestore {
         && (!data.keys().hasAny(['childrenOlder']) || (data.childrenOlder is int && data.childrenOlder >= 0 && data.childrenOlder <= 100))
         && (!data.keys().hasAny(['drinkerCount']) || (data.drinkerCount is int && data.drinkerCount >= 0 && data.drinkerCount <= 100))
         && (!data.keys().hasAny(['attendance']) || (data.attendance is list && data.attendance.size() <= data.partySize))
+        && (!data.keys().hasAny(['drinks']) || (data.drinks is list && data.drinks.size() <= data.partySize))
         && (!data.keys().hasAny(['certainCount']) || (data.certainCount is int && data.certainCount >= 0 && data.certainCount <= data.partySize))
         && data.rsvp in ['pending', 'attending', 'declined', 'maybe']
         && (data.side == null || data.side in ['groom', 'bride', 'shared'])

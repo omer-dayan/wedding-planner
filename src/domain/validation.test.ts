@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseStoredGuest } from './validation.ts'
+import { normalizeDraft, parseStoredGuest } from './validation.ts'
+import { makeDraft } from './makeGuest.ts'
 
 const base = { id: 'g1', fullName: 'דנה כהן', partySize: 2, rsvp: 'pending', side: 'bride' }
 
@@ -24,5 +25,19 @@ describe('attendance', () => {
 
   it('turns an old certain count into that many sure guests', () => {
     expect(parseStoredGuest({ ...base, certainCount: 1 })?.attendance).toEqual(['yes', 'maybe'])
+  })
+})
+
+describe('who drinks', () => {
+  it('counts drinkers from the per-person list and keeps it as long as the party', () => {
+    const draft = normalizeDraft(makeDraft({ partySize: 3, drinks: [true, false, true, true], drinkerCount: 0 }))
+    expect(draft.drinks).toEqual([true, false, true])
+    expect(draft.drinkerCount).toBe(2)
+  })
+
+  it('turns an old saved count into the first people drinking', () => {
+    const guest = parseStoredGuest({ id: 'g1', fullName: 'דנה', phone: '', group: '', notes: '', partySize: 3, drinkerCount: 2, partySizeAssumed: false, rsvp: 'pending' })
+    expect(guest?.drinks).toEqual([true, true, false])
+    expect(guest?.drinkerCount).toBe(2)
   })
 })

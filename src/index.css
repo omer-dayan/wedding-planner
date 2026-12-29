@@ -1944,3 +1944,10 @@ body.is-task-dropping .task-card { transition: none; }
 .file-viewer img, .file-viewer iframe { width: 100%; border: 1px solid var(--hairline); border-radius: 12px; background: #fff; }
 .file-viewer iframe { height: min(65dvh, 620px); }
 .file-viewer .hint { margin: 0; overflow-wrap: anywhere; }
+.likelihood-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.likelihood-head > span { font-size: 0.85rem; color: var(--muted); }
+.drink-toggle {
+  min-height: 30px; padding: 2px 12px; border-radius: 999px; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+  border: 1px dashed color-mix(in srgb, var(--ink) 25%, transparent); background: transparent; color: var(--muted);
+}
+.drink-toggle.is-on { border: 1px solid transparent; background: var(--maybe-soft); color: var(--maybe); }
