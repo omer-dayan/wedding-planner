@@ -26,7 +26,7 @@ import { budgetSummary } from '../../domain/budget.ts'
 import { DealFiles, PendingFiles } from '../../ui/DealFiles.tsx'
 import type { ContractOwner } from '../../data/contractRepository.ts'
 import type { Venue } from '../../domain/venues.ts'
-import { allSupplierTypes, packageLabel, MAKEUP_TYPE, type Supplier } from '../../domain/suppliers.ts'
+import { allSupplierTypes, getReadyLabel, packageLabel, GETREADY_TYPE, MAKEUP_TYPE, type Supplier } from '../../domain/suppliers.ts'
 
 type BudgetTab = 'simulation' | 'planning' | 'expenses'
 const TAB_KEY = 'wedding-planner.budgetTab'
@@ -184,7 +184,7 @@ export function ExpensesPage() {
               key={supplier.id}
               label={`ספק שבחרנו: ${supplier.name}`}
               title={`${typeLabel(supplier.typeId)}: ${supplier.name}`}
-              subtitle={supplier.typeId === MAKEUP_TYPE ? `${packageLabel(supplier.package)} · ספק שבחרנו` : 'ספק שבחרנו'}
+              subtitle={supplier.typeId === MAKEUP_TYPE ? `${packageLabel(supplier.package)} · ספק שבחרנו` : supplier.typeId === GETREADY_TYPE ? `${getReadyLabel(supplier.getReady)} · ספק שבחרנו` : 'ספק שבחרנו'}
               note={supplier.price === 0 ? 'לספק עדיין אין מחיר. הוסיפו אותו בעמוד הספקים.' : null}
               amount={supplier.price > 0 ? supplier.price : null}
               deposit={supplier.deposit}

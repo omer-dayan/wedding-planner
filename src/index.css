@@ -1977,3 +1977,9 @@ body.is-task-dropping .task-card { transition: none; }
 .plan-item.is-out { background: var(--no-soft); box-shadow: none; outline: 1px dashed color-mix(in srgb, var(--no) 50%, transparent); }
 .plan-item.is-out .plan-copy span { color: var(--no); font-weight: 600; }
 .sim-planned li { background: transparent; border: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent); }
+.ready-choice { padding: 12px; border-radius: 16px; background: var(--fill); }
+.ready-choice.is-chosen { background: var(--accent-soft); }
+.ready-choice legend { float: inline-start; width: 100%; margin-bottom: 8px; }
+.ready-choice .segment button { flex: 1; }
+.ready-total { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 4px 0 0; font-size: 0.9rem; color: var(--muted); }
+.ready-total strong { font-size: 1.15rem; color: var(--ink); font-variant-numeric: tabular-nums; }

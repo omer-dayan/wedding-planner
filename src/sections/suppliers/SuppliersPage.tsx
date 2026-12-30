@@ -8,6 +8,9 @@ import {
   BUILT_IN_SUPPLIER_TYPES,
   MAKEUP_PACKAGES,
   MAKEUP_TYPE,
+  GETREADY_TYPE,
+  getReadyLabel,
+  getReadyPrice,
   packageLabel,
   type MakeupPackageId,
   compareSuppliers,
@@ -109,7 +112,9 @@ export function SuppliersPage() {
   async function changeStatus(supplier: Supplier, status: SupplierStatusId) {
     setPicking(null)
     if (status === supplier.status) return
-    await run(() => app.suppliers.update(supplier.id, { ...supplier, status }))
+    const ok = await run(() => app.suppliers.update(supplier.id, { ...supplier, status }))
+    // Choosing a place to get ready in needs the stay and the real number of companions, to know the final price.
+    if (ok && status === 'chosen' && supplier.typeId === GETREADY_TYPE) setEditing({ ...supplier, status })
   }
 
   async function saveSupplier(draft: SupplierDraft) {
@@ -173,8 +178,9 @@ export function SuppliersPage() {
                   <li key={supplier.id} className={`supplier-card supplier-${supplier.status}`}>
                     <div className="supplier-copy">
                       <strong className={supplier.status === 'rejected' ? 'is-struck' : undefined}>{supplier.name}</strong>
-                      <span>{supplier.price > 0 ? formatShekels(supplier.price) : 'בלי מחיר'}{supplier.typeId === MAKEUP_TYPE ? ` · ${packageLabel(supplier.package)}` : ''}{supplier.phone ? ` · ${supplier.phone}` : ''}</span>
+                      <span>{supplier.price > 0 ? formatShekels(supplier.price) : 'בלי מחיר'}{supplier.typeId === MAKEUP_TYPE ? ` · ${packageLabel(supplier.package)}` : ''}{supplier.typeId === GETREADY_TYPE && supplier.status === 'chosen' ? ` · ${getReadyLabel(supplier.getReady)}` : ''}{supplier.phone ? ` · ${supplier.phone}` : ''}</span>
                       {supplier.typeId === MAKEUP_TYPE && <PackageSummary supplier={supplier} />}
+                      {supplier.typeId === GETREADY_TYPE && <GetReadySummary supplier={supplier} />}
                       {supplier.status === 'chosen' && <DealFiles owner={{ type: 'supplier', id: supplier.id }} add={['contract']} manage={manage} />}
                       {supplier.notes && <span className="cell-note">{supplier.notes}</span>}
                     </div>
@@ -297,6 +303,16 @@ function SupplierForm({ supplier, typeId, types, busy, error, onCancel, onSubmit
   })
   const [chosenPackage, setChosenPackage] = useState<MakeupPackageId>(supplier?.package ?? 'base')
   const makeup = type === MAKEUP_TYPE
+  const place = type === GETREADY_TYPE
+  const offer = supplier?.getReady
+  const [ready, setReady] = useState({
+    base: shekels(offer?.base ?? 0),
+    withStay: shekels(offer?.withStay ?? 0),
+    included: offer?.included ? String(offer.included) : '',
+    perExtra: shekels(offer?.perExtra ?? 0),
+    companions: offer?.companions ? String(offer.companions) : '',
+  })
+  const [stay, setStay] = useState(offer?.stay ?? false)
   const [status, setStatus] = useState<SupplierStatusId>(supplier?.status ?? 'want')
   const [phone, setPhone] = useState(supplier?.phone ?? '')
   const [notes, setNotes] = useState(supplier?.notes ?? '')
@@ -306,9 +322,11 @@ function SupplierForm({ supplier, typeId, types, busy, error, onCancel, onSubmit
     event.preventDefault()
     const toAgorot = (value: string) => (value.trim() === '' ? 0 : Math.round(Number(value.replace(/[,₪\s]/g, '')) * 100))
     const prices = { base: toAgorot(packages.base), chuppah: toAgorot(packages.chuppah), full: toAgorot(packages.full) }
+    const count = (value: string) => (value.trim() === '' ? 0 : Number(value))
+    const getReady = { base: toAgorot(ready.base), withStay: toAgorot(ready.withStay), included: count(ready.included), perExtra: toAgorot(ready.perExtra), stay, companions: count(ready.companions) }
     try {
       setFormError(null)
-      await onSubmit(normalizeSupplier({ name, typeId: type, price: toAgorot(price), packages: prices, package: chosenPackage, deposit: supplier?.deposit ?? 0, status, phone, notes }))
+      await onSubmit(normalizeSupplier({ name, typeId: type, price: toAgorot(price), packages: prices, package: chosenPackage, getReady, deposit: supplier?.deposit ?? 0, status, phone, notes }))
     } catch (failure) {
       setFormError(messageFrom(failure))
     }
@@ -320,7 +338,9 @@ function SupplierForm({ supplier, typeId, types, busy, error, onCancel, onSubmit
         <span>שם הספק</span>
         <input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
       </label>
-      {makeup ? (
+      {place ? (
+        <GetReadyFields ready={ready} stay={stay} status={status} onChange={(patch) => setReady((current) => ({ ...current, ...patch }))} onStay={setStay} />
+      ) : makeup ? (
         <fieldset className="field package-prices">
           <legend>מחירים בהצעה (₪)</legend>
           {MAKEUP_PACKAGES.map((item) => (
@@ -388,4 +408,71 @@ function PackageSummary({ supplier }: { supplier: Supplier }) {
       ))}
     </span>
   )
+}
+
+type ReadyFields = { base: string; withStay: string; included: string; perExtra: string; companions: string }
+
+/** The offer of a place to get ready in, and once it is chosen, the stay and how many companions come. */
+function GetReadyFields({ ready, stay, status, onChange, onStay }: {
+  ready: ReadyFields
+  stay: boolean
+  status: SupplierStatusId
+  onChange: (patch: Partial<ReadyFields>) => void
+  onStay: (stay: boolean) => void
+}) {
+  const agorot = (value: string) => (value.trim() === '' ? 0 : Math.round(Number(value.replace(/[,₪\s]/g, '')) * 100))
+  const offer = {
+    base: agorot(ready.base), withStay: agorot(ready.withStay), perExtra: agorot(ready.perExtra),
+    included: Number(ready.included) || 0, companions: Number(ready.companions) || 0, stay,
+  }
+  const total = getReadyPrice(offer)
+  const extra = Math.max(0, offer.companions - offer.included)
+  const row = (key: keyof ReadyFields, label: string, placeholder: string, numeric = false) => (
+    <label className="package-row">
+      <span>{label}</span>
+      <input value={ready[key]} inputMode={numeric ? 'numeric' : 'decimal'} placeholder={placeholder} onChange={(event) => onChange({ [key]: event.target.value })} />
+    </label>
+  )
+  return (
+    <>
+      <fieldset className="field package-prices">
+        <legend>ההצעה</legend>
+        {row('base', 'מחיר (₪)', 'למשל 3000')}
+        {row('withStay', 'מחיר עם לינה (₪)', 'אם יש')}
+        {row('included', 'מלוות כלולות במחיר', 'למשל 3', true)}
+        {row('perExtra', 'כל מלווה נוספת (₪)', 'למשל 200')}
+      </fieldset>
+      <fieldset className={status === 'chosen' ? 'field package-prices ready-choice is-chosen' : 'field package-prices ready-choice'}>
+        <legend>מה שבחרנו</legend>
+        {offer.withStay > 0 && (
+          <div className="segment" role="radiogroup" aria-label="לינה">
+            <button type="button" role="radio" aria-checked={!stay} className={!stay ? 'segment-on' : undefined} onClick={() => onStay(false)}>בלי לינה</button>
+            <button type="button" role="radio" aria-checked={stay} className={stay ? 'segment-on' : undefined} onClick={() => onStay(true)}>עם לינה</button>
+          </div>
+        )}
+        {row('companions', 'כמה מלוות בפועל', offer.included ? String(offer.included) : '0', true)}
+        <p className="ready-total">
+          <span>
+            {stay && offer.withStay > 0 ? 'עם לינה' : 'מחיר'} {formatShekels(stay && offer.withStay > 0 ? offer.withStay : offer.base)}
+            {extra > 0 && offer.perExtra > 0 ? ` + ${extra} × ${formatShekels(offer.perExtra)}` : ''}
+          </span>
+          <strong>{formatShekels(total)}</strong>
+        </p>
+        <span className="hint">המחיר הסופי הוא מה שייכנס לתקציב ולסימולציה.</span>
+      </fieldset>
+    </>
+  )
+}
+
+/** "3,000 · עם לינה 4,500 · 3 מלוות כלולות · מלווה נוספת 200" */
+function GetReadySummary({ supplier }: { supplier: Supplier }) {
+  const offer = supplier.getReady
+  const parts = [
+    offer.base > 0 ? `מחיר ${formatShekels(offer.base)}` : '',
+    offer.withStay > 0 ? `עם לינה ${formatShekels(offer.withStay)}` : '',
+    offer.included > 0 ? `${offer.included} מלוות כלולות` : '',
+    offer.perExtra > 0 ? `מלווה נוספת ${formatShekels(offer.perExtra)}` : '',
+  ].filter(Boolean)
+  if (parts.length === 0) return null
+  return <span className="package-summary">{parts.join(' · ')}</span>
 }
