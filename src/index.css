@@ -1976,3 +1976,4 @@ body.is-task-dropping .task-card { transition: none; }
 .plan-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .plan-item.is-out { background: var(--no-soft); box-shadow: none; outline: 1px dashed color-mix(in srgb, var(--no) 50%, transparent); }
 .plan-item.is-out .plan-copy span { color: var(--no); font-weight: 600; }
+.sim-planned li { background: transparent; border: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent); }

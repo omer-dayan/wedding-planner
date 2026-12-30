@@ -19,6 +19,7 @@ import { offerTitle, type Venue } from '../../domain/venues.ts'
 import type { Guest } from '../../domain/types.ts'
 import { allSupplierTypes, compareSuppliers, type Supplier } from '../../domain/suppliers.ts'
 import { Fab } from '../../ui/Fab.tsx'
+import type { Planned } from '../../domain/budgetPlan.ts'
 import { messageFrom } from '../../ui/messageFrom.ts'
 import { useAction } from '../../ui/useAction.ts'
 
@@ -29,6 +30,14 @@ function expectedGuests(guests: readonly Guest[]): number {
     .reduce((sum, guest) => sum + guest.partySize + guest.childrenSmall + guest.childrenOlder, 0)
 }
 
+/** Planned costs from the planning tab, as simulation lines. */
+function plannedExtras(items: readonly Planned[]): SimulationExtra[] {
+  return items
+    .slice()
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+    .map((item) => ({ id: `plan_${item.id}`, label: `${item.title} (מתוכנן)`, amount: item.amount }))
+}
+
 const toShekels = (agorot: number) => (agorot ? String(agorot / 100) : '')
 const toAgorot = (shekels: string) => (shekels.trim() === '' ? 0 : Math.round(Number(shekels.replace(/[,₪\s]/g, '')) * 100))
 
@@ -37,7 +46,8 @@ export function SimulationsPanel({ manage }: { manage: boolean }) {
   const [simulations, setSimulations] = useState<Simulation[] | null>(null)
   const [venues, setVenues] = useState<Venue[]>([])
   const [guestCount, setGuestCount] = useState(0)
-  const [paid, setPaid] = useState<SimulationExtra[]>([])
+  const [paidLines, setPaid] = useState<SimulationExtra[]>([])
+  const [planned, setPlanned] = useState<SimulationExtra[]>([])
   const [open, setOpen] = useState<Simulation | 'new' | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -51,6 +61,9 @@ export function SimulationsPanel({ manage }: { manage: boolean }) {
   useEffect(() => app.venues.subscribe(setVenues), [app.venues])
   useEffect(() => app.guests.subscribe((next) => setGuestCount(expectedGuests(next))), [app.guests])
   useEffect(() => app.expenses.subscribe((next) => setPaid(paidExtras(next))), [app.expenses])
+  useEffect(() => app.plans.subscribe((next) => setPlanned(plannedExtras(next)), () => setPlanned([])), [app.plans])
+  // What was paid and what is planned count in every simulation, on top of its own extras.
+  const paid = useMemo(() => [...paidLines, ...planned], [paidLines, planned])
 
   const ordered = useMemo(
     () => (simulations ?? []).slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
@@ -245,14 +258,26 @@ function SimulationEditor({
 
       <section className="panel sim-section">
         <h2>ספקים ותוספות</h2>
-        {paid.length > 0 && (
-          <ul className="sim-paid" aria-label="מה שכבר שולם">
-            {paid.map((extra) => (
-              <li key={extra.id}><span>{extra.label}</span><strong>{formatShekels(extra.amount)}</strong></li>
-            ))}
-          </ul>
+        {paid.some((extra) => !extra.id.startsWith('plan_')) && (
+          <>
+            <ul className="sim-paid" aria-label="מה שכבר שולם">
+              {paid.filter((extra) => !extra.id.startsWith('plan_')).map((extra) => (
+                <li key={extra.id}><span>{extra.label}</span><strong>{formatShekels(extra.amount)}</strong></li>
+              ))}
+            </ul>
+            <p className="hint">נלקח אוטומטית מלשונית ההוצאות. תשלומים לאולם לא נספרים כאן, כי האולם כבר מחושב למעלה.</p>
+          </>
         )}
-        {paid.length > 0 && <p className="hint">נלקח אוטומטית מלשונית ההוצאות. תשלומים לאולם לא נספרים כאן, כי האולם כבר מחושב למעלה.</p>}
+        {paid.some((extra) => extra.id.startsWith('plan_')) && (
+          <>
+            <ul className="sim-paid sim-planned" aria-label="הוצאות מתוכננות">
+              {paid.filter((extra) => extra.id.startsWith('plan_')).map((extra) => (
+                <li key={extra.id}><span>{extra.label}</span><strong>{formatShekels(extra.amount)}</strong></li>
+              ))}
+            </ul>
+            <p className="hint">נלקח אוטומטית מלשונית התכנון.</p>
+          </>
+        )}
         {extras.length === 0 && <p className="hint">דיג׳יי, צלם, שמלה, חליפה, הסעות…</p>}
         {extras.map((extra) => (
           <div key={extra.id} className="sim-extra">
