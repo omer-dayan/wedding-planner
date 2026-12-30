@@ -20,6 +20,7 @@ import { Fab } from '../../ui/Fab.tsx'
 import { messageFrom } from '../../ui/messageFrom.ts'
 import { OverflowMenu } from '../../ui/OverflowMenu.tsx'
 import { SimulationsPanel } from './SimulationsPanel.tsx'
+import { PlanningPanel } from './PlanningPanel.tsx'
 import { committedVenue } from '../../domain/simulations.ts'
 import { budgetSummary } from '../../domain/budget.ts'
 import { DealFiles, PendingFiles } from '../../ui/DealFiles.tsx'
@@ -27,7 +28,7 @@ import type { ContractOwner } from '../../data/contractRepository.ts'
 import type { Venue } from '../../domain/venues.ts'
 import { allSupplierTypes, packageLabel, MAKEUP_TYPE, type Supplier } from '../../domain/suppliers.ts'
 
-type BudgetTab = 'simulation' | 'expenses'
+type BudgetTab = 'simulation' | 'planning' | 'expenses'
 const TAB_KEY = 'wedding-planner.budgetTab'
 
 export function ExpensesPage() {
@@ -41,7 +42,8 @@ export function ExpensesPage() {
   const manage = isCoupleOrOwner(app.wedding, app.user?.email ?? null)
   const [tab, setTab] = useState<BudgetTab>(() => {
     try {
-      return localStorage.getItem(TAB_KEY) === 'expenses' ? 'expenses' : 'simulation'
+      const saved = localStorage.getItem(TAB_KEY)
+      return saved === 'expenses' || saved === 'planning' ? saved : 'simulation'
     } catch {
       return 'simulation'
     }
@@ -141,7 +143,7 @@ export function ExpensesPage() {
       <header className="page-header">
         <div>
           <h1>תקציב</h1>
-          <p>{tab === 'simulation' ? 'כמה החתונה תעלה, וכמה כל אורח צריך לשים כדי לכסות אותה.' : 'כל מה ששולם לחתונה, בשקלים.'}</p>
+          <p>{tab === 'simulation' ? 'כמה החתונה תעלה, וכמה כל אורח צריך לשים כדי לכסות אותה.' : tab === 'planning' ? 'על מה נוציא את מה שעוד פנוי בתקציב.' : 'כל מה ששולם לחתונה, בשקלים.'}</p>
         </div>
       </header>
       {expenses !== null && (
@@ -149,9 +151,11 @@ export function ExpensesPage() {
       )}
       <div className="sub-tabs" role="tablist" aria-label="חלקי התקציב">
         <button type="button" role="tab" aria-selected={tab === 'simulation'} onClick={() => chooseTab('simulation')}>סימולציה</button>
+        <button type="button" role="tab" aria-selected={tab === 'planning'} onClick={() => chooseTab('planning')}>תכנון</button>
         <button type="button" role="tab" aria-selected={tab === 'expenses'} onClick={() => chooseTab('expenses')}>הוצאות</button>
       </div>
       {tab === 'simulation' && <SimulationsPanel manage={manage} />}
+      {tab === 'planning' && expenses !== null && <PlanningPanel target={app.budgetTarget} committed={summary.expected} manage={manage} />}
       {tab === 'expenses' && (
         <>
       {loadError && <p className="form-error" role="alert">{loadError}</p>}

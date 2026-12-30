@@ -6,6 +6,7 @@ import { createLocalSongRepository } from '../data/songRepository.ts'
 import { createLocalVenueRepository } from '../data/venueRepository.ts'
 import { createLocalExpenseRepository } from '../data/expenseRepository.ts'
 import { createLocalSimulationRepository } from '../data/simulationRepository.ts'
+import { createLocalPlanRepository } from '../data/planRepository.ts'
 import { createLocalSupplierRepository } from '../data/supplierRepository.ts'
 import { createLocalTaskRepository } from '../data/taskRepository.ts'
 import { createLocalContractRepository } from '../data/contractRepository.ts'
@@ -29,6 +30,7 @@ export function LocalApp() {
   const venues = useMemo(() => createLocalVenueRepository(storage, undefined, activity), [storage, activity])
   const expenses = useMemo(() => createLocalExpenseRepository(storage, undefined, activity), [storage, activity])
   const simulations = useMemo(() => createLocalSimulationRepository(storage), [storage])
+  const plans = useMemo(() => createLocalPlanRepository(storage), [storage])
   const suppliers = useMemo(() => createLocalSupplierRepository(storage), [storage])
   const tasks = useMemo(() => createLocalTaskRepository(storage, undefined, activity), [storage, activity])
   const ideas = useMemo(() => createLocalIdeaRepository(storage), [storage])
@@ -58,6 +60,7 @@ export function LocalApp() {
       venues,
       expenses,
       simulations,
+      plans,
       suppliers,
       tasks,
       ideas,
@@ -77,7 +80,7 @@ export function LocalApp() {
       onSetMemberRole: null,
       onRemoveMember: null,
     }
-  }, [activity, activityComments, guests, songs, venues, expenses, simulations, suppliers, tasks, ideas, contracts, storage, settings])
+  }, [activity, activityComments, guests, songs, venues, expenses, simulations, plans, suppliers, tasks, ideas, contracts, storage, settings])
 
   return (
     <AppServicesProvider value={value}>

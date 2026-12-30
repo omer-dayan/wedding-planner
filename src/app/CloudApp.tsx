@@ -204,6 +204,7 @@ function WeddingSession({
   const venues = useMemo(() => services.createVenueRepository(wedding.id, activity), [services, wedding.id, activity])
   const expenses = useMemo(() => services.createExpenseRepository(wedding.id, activity), [services, wedding.id, activity])
   const simulations = useMemo(() => services.createSimulationRepository(wedding.id), [services, wedding.id])
+  const plans = useMemo(() => services.createPlanRepository(wedding.id), [services, wedding.id])
   const suppliers = useMemo(() => services.createSupplierRepository(wedding.id), [services, wedding.id])
   const tasks = useMemo(() => services.createTaskRepository(wedding.id, activity), [services, wedding.id, activity])
   const ideas = useMemo(() => services.createIdeaRepository(wedding.id), [services, wedding.id])
@@ -217,6 +218,7 @@ function WeddingSession({
     venues,
     expenses,
     simulations,
+    plans,
     suppliers,
     tasks,
     ideas,

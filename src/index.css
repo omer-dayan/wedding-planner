@@ -1951,3 +1951,28 @@ body.is-task-dropping .task-card { transition: none; }
   border: 1px dashed color-mix(in srgb, var(--ink) 25%, transparent); background: transparent; color: var(--muted);
 }
 .drink-toggle.is-on { border: 1px solid transparent; background: var(--maybe-soft); color: var(--maybe); }
+
+/* Budget planning: what is still free, split among planned costs */
+.plan-chart { display: grid; justify-items: center; gap: 8px; padding: 12px 16px 16px; background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); }
+.plan-chart svg { display: block; width: min(100%, 270px); height: auto; aspect-ratio: 1; overflow: visible; }
+.plan-center-label { font-size: 13px; fill: var(--muted); }
+.plan-center-value { font-size: 20px; font-weight: 700; fill: var(--ink); }
+.plan-popped { filter: drop-shadow(0 4px 8px rgba(141, 48, 56, 0.25)); }
+.plan-figures { width: 100%; margin: 0; display: grid; gap: 6px; }
+.plan-figures > div { display: flex; justify-content: space-between; gap: 10px; font-size: 0.9rem; }
+.plan-figures dt { color: var(--muted); }
+.plan-figures dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.plan-figures .is-total { padding-top: 6px; border-top: 1px solid var(--hairline); }
+.plan-figures .is-total dd { color: var(--ok); }
+.plan-figures .is-over dt, .plan-figures .is-over dd { color: var(--no); }
+.plan-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 20px 0 8px; }
+.plan-list-head h2 { font-size: 1.1rem; }
+.plan-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.plan-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); }
+.plan-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--slice); }
+.plan-copy { display: grid; min-width: 0; }
+.plan-copy strong { overflow-wrap: anywhere; }
+.plan-copy span { color: var(--muted); font-size: 0.82rem; }
+.plan-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan-item.is-out { background: var(--no-soft); box-shadow: none; outline: 1px dashed color-mix(in srgb, var(--no) 50%, transparent); }
+.plan-item.is-out .plan-copy span { color: var(--no); font-weight: 600; }

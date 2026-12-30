@@ -241,6 +241,15 @@ service cloud.firestore {
         && data.updatedAt is string;
     }
 
+    function validPlanned(data) {
+      return data.keys().hasOnly(['title', 'amount', 'addedByEmail', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 80
+        && data.amount is int && data.amount > 0 && data.amount <= 1000000000
+        && data.addedByEmail is string && data.addedByEmail.size() < 200
+        && data.createdAt is string
+        && data.updatedAt is string;
+    }
+
     function validSupplier(data) {
       return data.keys().hasOnly(['name', 'typeId', 'price', 'packages', 'package', 'deposit', 'status', 'phone', 'notes', 'addedByEmail', 'createdAt', 'updatedAt'])
         && (!data.keys().hasAny(['packages']) || (data.packages is map && data.packages.size() <= 3))
@@ -545,6 +554,21 @@ service cloud.firestore {
         allow update: if isMember(weddingId)
           && canModerate(weddingId)
           && validSimulation(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.addedByEmail == resource.data.addedByEmail;
+        allow delete: if isMember(weddingId) && canModerate(weddingId);
+      }
+
+      // Planned costs the couple has not committed to yet, for the budget's planning tab.
+      match /plans/{planId} {
+        allow read: if isMember(weddingId);
+        allow create: if isMember(weddingId)
+          && canModerate(weddingId)
+          && validPlanned(request.resource.data)
+          && request.resource.data.addedByEmail == myEmail().lower();
+        allow update: if isMember(weddingId)
+          && canModerate(weddingId)
+          && validPlanned(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.addedByEmail == resource.data.addedByEmail;
         allow delete: if isMember(weddingId) && canModerate(weddingId);

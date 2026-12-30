@@ -7,6 +7,7 @@ import type { SongRepository } from '../data/songRepository.ts'
 import type { VenueRepository } from '../data/venueRepository.ts'
 import type { ExpenseRepository } from '../data/expenseRepository.ts'
 import type { SimulationRepository } from '../data/simulationRepository.ts'
+import type { PlanRepository } from '../data/planRepository.ts'
 import type { SupplierRepository } from '../data/supplierRepository.ts'
 import type { TaskRepository } from '../data/taskRepository.ts'
 import type { ContractRepository } from '../data/contractRepository.ts'
@@ -29,6 +30,7 @@ export interface AppServices extends WeddingSettings, ReturnType<typeof settingS
   venues: VenueRepository
   expenses: ExpenseRepository
   simulations: SimulationRepository
+  plans: PlanRepository
   suppliers: SupplierRepository
   tasks: TaskRepository
   contracts: ContractRepository
